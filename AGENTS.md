@@ -298,10 +298,11 @@ axe/layout checks on all three pages in both themes and widths.
 ## Licensing policy
 
 **Software (new project-owned code from March 2025 onward):** MPL-2.0 — the family standard
-for new software contributions. David Molik left USDA in February 2025; contributions before
-that date carry public-domain / PDDL-era terms within the United States. The project's
-`LICENSE` file documents the provenance split between these eras. Do not normalize old
-notices to the new license, and do not "clean up" a historical PDDL/public-domain line.
+for new software contributions. Preserve historical USDA/public-domain or PDDL-era
+notices where supported by documented provenance; do not infer licensing from a
+contribution's date. This repository's `LICENSE` preserves prior MIT grants and
+third-party terms and asserts no USDA government-work status. Do not normalize old
+notices to the new license or "clean up" a historical PDDL/public-domain line.
 
 **Test datasets and generated databases:** ODbL-1.0 (Open Database License) for newly created
 project-owned database collections where the project has authority to grant database rights.

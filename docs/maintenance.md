@@ -44,7 +44,7 @@ The former adoption list is removed because the repository did not provide evide
 
 ## Dependencies and checks
 
-`github-pages` is pinned to 232, matching the [published GitHub Pages dependency set](https://pages.github.com/versions/). `Gemfile.lock` pins its resolved dependencies. Ruby 3.3.4 matches the verified Pages image. `package-lock.json` pins the JavaScript build tools; the production bundle uses jQuery 3.7.1. Dependabot proposes updates for Ruby, npm, and Actions. Actions are pinned to immutable commits. CI checks do not alter the existing branch-based Pages publishing configuration.
+`github-pages` is pinned to 233, matching the [published GitHub Pages dependency set](https://pages.github.com/versions/). `Gemfile.lock` pins its resolved dependencies. Ruby 3.3.4 matches the verified Pages image. `package-lock.json` pins the JavaScript build tools; the production bundle uses jQuery 4.0.0. Dependabot proposes updates for Ruby, npm, and Actions. Actions are pinned to immutable commits. CI checks do not alter the existing branch-based Pages publishing configuration.
 
 Builds are verified with the committed lockfiles. Before accepting dependency updates, run the site checks and inspect desktop/mobile rendering and keyboard behavior. Further theme changes should have a concrete benefit to this small project site; avoid reintroducing unused template features.
 
@@ -96,10 +96,11 @@ publication/citation metadata and navigation remain part of the acceptance check
 
 ## FAIR BioHeaders table builder
 
-`/table-builder/` supports released FHR, FHP and FHGFF3 metadata (issues #16/#15).
+`/table-builder/` supports released FHR, FHP and FHGFF3 metadata at v0.6.0,
+plus FHT 1.0 from shared v0.7.0 (issues #16/#15).
 Each form drives one typed record, validated against its selected schema,
 previewed as a readable table, and serialized as standalone HTML and YAML.
-FHR and FHP HTML include typed microdata; FHGFF3 HTML does not. All processing
+FHR, FHP and FHGFF3 HTML include type-specific microdata; FHGFF3 is experimental. All processing
 is local; there is no backend, upload, login, or persistence.
 
 - **Schema copy:** `assets/schema/fhr.json` is a cache of
@@ -125,12 +126,26 @@ is local; there is no backend, upload, login, or persistence.
   in `scripts/test_table_builder.mjs`; browser checks in
   `scripts/browser/table-builder.spec.mjs`. The page is indexable and in the
   sitemap allow-list.
-- **Browser coverage:** the Playwright project runs Chromium at desktop and 320px
-  widths (light and dark). Firefox and WebKit were not added to CI to keep the
-  browser install small; the download and cleanup paths use only standard
-  `Blob`/`URL.createObjectURL`/anchor behavior, and this limitation is noted in
-  the PR. A synthetic example pair for review is committed at
-  `docs/table-builder-example.html` and `docs/table-builder-example.yaml` (not
+- **Browser coverage:** the Playwright suite runs Chromium at desktop and 320px
+  widths (light and dark), plus Firefox and WebKit at desktop width; CI installs
+  all three (`npx playwright install --with-deps chromium firefox webkit`,
+  added 2026-11-19 for issue #15). Four behaviors are engine conventions, not
+  site defects, and each accommodation is documented in
+  `scripts/browser/engine-helpers.mjs` with the 2026-11-19 local matrix run as
+  evidence: (1) axe-core color sampling on WebKit misreads computed colors
+  after a mid-session theme switch (it reported masthead links as `#16171a`
+  while `getComputedStyle` returned `rgb(255,181,102)`), so the two
+  mid-session theme scans of the filled builder form run on Chromium and
+  Firefox while WebKit keeps its load-time light+dark axe scans of every page
+  in `site.spec.mjs`; (2) `grantPermissions` for the clipboard is Chromium-only,
+  so Firefox/WebKit assert the Copy control through a captured `writeText`
+  payload; (3) WebKit's platform default keeps links out of the Tab order, so
+  the skip-link and dropdown tests focus links directly on that engine while
+  the Tab path stays asserted on Chromium/Firefox; (4) srcset candidate choice
+  is UA discretion — the exact `-400.webp` selection is a Chromium assertion
+  and other engines must select a local small-family candidate. The 320px
+  project runs on Chromium only. A synthetic example pair for review is
+  committed at `docs/table-builder-example.html` and `docs/table-builder-example.yaml` (not
   deployed, since `docs/` is excluded). That pair was generated from the legacy
   FHR v0.3.1 contract and is kept unchanged as a frozen artifact: it is not
   current-release builder output, and the current-release outputs are the
@@ -171,21 +186,24 @@ Field errors must join existing `aria-describedby` help references while invalid
 and only the error reference should be removed when validation clears. Apply
 this to repeatable scalar controls as well as ordinary/nested inputs. Browser
 regressions check computed accessible descriptions and corrected-input cleanup.
-The converter round-trip in the PR validation notes is a local verification;
-CI currently checks microdata markup, not an installed-converter round-trip.
+The installed-converter round trip in the maintenance notes stays a local
+verification; since 2026-11-19 CI additionally re-reads every builder export
+with standard library parsers and re-validates the reconstructions against the
+pinned snapshots (`scripts/test_builder_roundtrip.py`), but CI still does not
+run an installed converter.
 
 ## Resource and citation data after the repository split
 
 `_data/references.yml` holds actual resource citation records; stable citation
-keys retain the titles this site cites, FHR Specification / FHR File Converter
-(DataCite registers the specification record as FAIR-bioHeaders Specification and the
-toolkit record as FHR File Converter, checked 2026-11-14).
+keys stay unchanged while current citation titles follow the verified DataCite
+records: FAIR-bioHeaders Specification / FHR File Converter (checked 2026-11-20).
+A repository or product rename does not by itself rename a registered title.
 `resource_name` is the current overview label, and `release`/`version_doi`
 provide explicit release links without replacing the concept DOI in Cite output.
 `_data/development.yml` holds the four per-type development homes without
 inventing independent release citations. Published artifacts link to the shared
 publication repository; active converter links use FAIR-bioHeaders-Tools.
-FHT remains Draft; Nextflow (FAIR-bioHeaders-Nextflow) is Published from v0.1.0. The standalone FHT converter is
+FHT development is labelled Development after shared v0.7.0 publication; Nextflow (FAIR-bioHeaders-Nextflow) is Published from v0.1.0. The standalone FHT converter is
 retired and has no active download link.
 
 The current specification/toolkit records use MPL-2.0, verified against the
@@ -206,7 +224,7 @@ builder support" below).
 `168a60467e3651dfdfe9855747f38257d5889bfcce6ec8661d9a378762a362dd`.
 The existing validator covers the validation keywords used by this FHR snapshot;
 the family extension also implements the FHGFF3 conditional validation keywords.
-FHT remains deferred. Keep #15 open for its outstanding full delivery gates.
+FHT 1.0 now has a published shared v0.7.0 contract and prepared normal builder/reference support. Keep #15 open until actual final released toolkit acceptance, current review/CI and actual Pages/live verification pass.
 
 Schema selection sets the read-only schemaVersion to string `"2.0"` for v0.4.0,
 or numeric `1.0` for the legacy contracts. Preserve entries when switching;
@@ -241,9 +259,9 @@ fixtures under `scripts/fixtures/family-v0.4.0` are unmodified released examples
 from that same tag; verify them and the validator against a reference JSON
 Schema implementation when updating support. Avoid general JSON Schema claims.
 
-FHR HTML retains its established microdata binding. FHP/FHGFF3 HTML is a readable
-table with stable field paths, without microdata; its separate YAML preserves
-the structured record. Do not emit FHR microdata for another header type. These
+FHR HTML retains its established microdata binding. FHP/FHGFF3 HTML includes its own typed microdata with a readable table.
+FHGFF3 carries the experimental label and no JSON-LD support; YAML retains
+extension fields. Do not emit FHR microdata for another header type. These
 exports are metadata documents and do not embed headers into sequence files.
 
 ### Current-release builder support: v0.6.0 snapshots (issue #15)
@@ -331,9 +349,49 @@ against output produced by this repository's own `standaloneHtml()`/`toYaml()`:
   implementation (`python3 -m jsonschema`, Draft 2020-12): 21 cases, site
   verdict equal to the reference verdict in all of them.
 
-CI does not install the toolkit, so this is a documented local procedure with a
-dated result, not an automated gate; pinning a toolkit version into website CI
-remains a maintainer decision (see issue #15).
+**Round-trip proof, refreshed 2026-11-19 (local, dated — not a CI step).**
+`fair-bioheaders` 0.12.0 (PyPI wheel, SHA-256
+`fe1407bb91887bd41b2e47b756fb46a4b2a2e45405c29f5d6a325a284e6a29d6`) was
+installed in a throwaway venv on Python 3.15 and run against the exports now
+produced by `scripts/builder_roundtrip.mjs`: all seven v0.6.0 fixtures **plus
+the two hostile vectors** validated from both the YAML and the standalone
+HTML (`bioheaders validate`), `convert` of every builder HTML page returned a
+record equal to the source minus the `x-` keys (M5, all seven pages), and
+YAML→JSON conversion of `vector.fhr`, `vector.fhp` and
+`extension-fields.fhr` returned the source record with `x-` keys retained.
+The vector payloads are bidi overrides, zero-width and control bytes, YAML
+indicator/tag characters, and valid-but-hostile URIs (`javascript:alert(1)`,
+percent-encoded `data:`). One divergence from the runtime and its fix: the
+site's `format: uri` check had used WHATWG `new URL()`, which accepts
+`data:text/html,<script>alert(1)</script>` while the toolkit's strict RFC 3986
+checker rejects it (`... is not a 'uri'`, reproduced with 0.12.0 on
+2026-11-19). `table-builder.js` now enforces the RFC 3986 absolute-URI
+grammar, the round-trip suite pins the boundary in both directions, and a
+14-case probe against 0.12.0's checker (seven strings the site now rejects,
+seven it accepts, including `javascript:` and percent-encoded `data:` as
+valid URIs that render inert) showed zero disagreements.
+
+CI does not install the toolkit, so the converter round trip above remains a
+documented local procedure with a dated result; pinning a toolkit version into
+website CI remains a maintainer decision (see issue #15).
+
+**What CI does gate (added 2026-11-19, issue #15):**
+`scripts/test_builder_roundtrip.py` runs in the standard `unittest discover`
+step and automates the repository's own producer boundary for the pinned
+v0.6.0 releases. It drives the shipping `table-builder.js` export functions
+through `scripts/builder_roundtrip.mjs` over the seven v0.6.0 fixtures plus two
+hostile vectors, then re-reads the exports with standard library parsing only
+(a strict loader for the builder's restricted YAML subset, an `html.parser`
+walk of the typed-span microdata and the readable table) and re-validates each
+reconstructed record against the same byte-pinned snapshot with this
+repository's own validator. It asserts YAML/microdata/table round-trip
+equality including zero/false/absence, array order, bidi and zero-width
+control bytes, YAML indicator and tag characters, and `javascript:`/`data:`
+URI values rendering as inert text with no link, script or attribute
+position; it asserts FHGFF3 output uses its own experimental itemtype. This is a
+structural tripwire over this repository's bytes and bindings — it is not a
+toolkit round trip, and the dated 0.11.0/0.12.0 local procedure above stays
+the authority for released-runtime acceptance.
 
 ### Builder draft paths and schema loading
 
@@ -379,3 +437,17 @@ marked with `aria-current="page"` (bold text plus the existing gradient rule, ne
 colour alone) and its group with `is-current`. `scripts/browser/specifications.spec.mjs`
 covers open/close, Escape-and-return-focus, the 320px overflow case and the no-JavaScript
 case; keep those assertions when changing this mechanism.
+
+## Reviews and publication
+
+Every PR receives review by another actual model; another family is preferred.
+Agents fix CI and review findings and provide exact-head evidence. Only humans
+merge, including changes that publish through Pages. See [AGENTS.md](../AGENTS.md)
+for the authoritative Round 16 policy. PR previews are not live publication.
+
+## Tools documentation
+
+`_pages/tools*.md` hold the public language guides. Keep source revision, runtime,
+install route, examples and limitations together. A specification release does
+not automatically upgrade library support. Both sitemap allowlists, `scripts/test_check_deployed.py`
+fixtures and browser layout/accessibility coverage include these routes.

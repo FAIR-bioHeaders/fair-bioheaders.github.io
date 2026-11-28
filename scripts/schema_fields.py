@@ -43,7 +43,7 @@ import html
 import json
 import re
 import sys
-import urllib.request
+from pinned_fetch import fetch_bytes, snapshot_target
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -126,7 +126,9 @@ def sha256(data: bytes) -> str:
 # Inline presentation
 # --------------------------------------------------------------------------
 
-LINK = re.compile(r'\[([^\]]+)\]\((https://[^)\s]+)\)')
+# The URL may not contain a quote or angle bracket: it is placed inside a
+# double-quoted href, so it must not be able to close that attribute.
+LINK = re.compile(r'\[([^\]]+)\]\((https://[^)\s"<>]+)\)')
 
 
 def markup(text):
@@ -141,12 +143,29 @@ def markup(text):
     escaped = html.escape(str(text), quote=False)
     escaped = re.sub(r'`([^`]+)`', r'<code>\1</code>', escaped)
     escaped = re.sub(r'\*\*([^*]+)\*\*', r'<strong>\1</strong>', escaped)
-    escaped = LINK.sub(r'<a href="\2">\1</a>', escaped)
+    escaped = LINK.sub(link, escaped)
     return escaped
+
+
+def link(match) -> str:
+    """One [label](url) match, found in text already escaped with quote=False.
+
+    The URL is unescaped and escaped again with quote=True for its attribute; a
+    URL that would carry a quote or angle bracket is left as plain text.
+    """
+    url = html.unescape(match.group(2))
+    if any(character in url for character in '"<>'):
+        return match.group(0)
+    return '<a href="' + attr(url) + '">' + match.group(1) + '</a>'
 
 
 def code(value) -> str:
     return '<code>' + html.escape(str(value), quote=False) + '</code>'
+
+
+def attr(value) -> str:
+    """A value for a double-quoted HTML attribute (href, data-*)."""
+    return html.escape(str(value), quote=True)
 
 
 # --------------------------------------------------------------------------
@@ -652,7 +671,7 @@ def build_releases(meta: dict, schema: dict, provenance: dict) -> dict:
     `schemaVersion`; the pinned schema's own enum is cross-checked against it so a
     release line and a contract version cannot disagree with the shipped bytes.
     """
-    registry_name = 'versions-v0.6.0.json'
+    registry_name = meta.get('registrySnapshot', 'versions-v0.6.0.json')
     reference = provenance.get('references', {}).get(registry_name)
     if reference is None:
         raise SystemExit(f'{registry_name}: the version registry is not pinned in provenance.json')
@@ -776,6 +795,7 @@ def build_type(page: str, provenance: dict, shared: dict) -> dict:
         'schemaId': schema.get('$id', ''),
         'schemaVersions': [str(value) for value in version.get('enum', [])],
         'release': meta['release'],
+        'aliasPending': meta.get('aliasStatus') == 'pending-registration',
         'releases': releases,
         'pinned': {
             'file': f'scripts/schema-snapshots/{name}',
@@ -820,7 +840,7 @@ def render_example(row: dict) -> str:
     value = f'<code>{html.escape(str(example["value"]), quote=False)}</code>'
     label = markup(example['label'])
     if example['source']:
-        return f'{value}<span class="field-example-source">{label} <a href="{example["source"]}">source</a></span>'
+        return f'{value}<span class="field-example-source">{label} <a href="{attr(example["source"])}">source</a></span>'
     return f'{value}<span class="field-example-source">{label}</span>'
 
 
@@ -928,19 +948,23 @@ def render_location(data: dict) -> str:
     tag_url = f'{TAG_URL}{pinned["ref"]}/{pinned["path"]}'
     blob_url = f'{TAG_URL}{pinned["commit"]}/{pinned["path"]}'
     if data['status'] == 'released':
+        identity_label = ('Development URL on <code>main</code>, the current contract, which moves'
+                          if '/main/' in data['schemaId'] else 'Fixed schema identity (<code>$id</code>), distinct from a moving branch')
         links = [
             f'<li><strong>Fixed schema URL of the current release</strong>: '
-            f'<a href="{pinned["url"]}">{pinned["url"]}</a>. Cite the release a record targets: never '
+            f'<a href="{attr(pinned["url"])}">{pinned["url"]}</a>. Cite the release a record targets: never '
             'hard-code a "latest" schema, and never check an unknown version against a different one.</li>',
-            f'<li>The same bytes at the release tag: <a href="{tag_url}">{tag_url}</a>, also fixed at '
-            f'commit <a href="{blob_url}">{pinned["commit"][:10]}</a>.</li>',
-            f'<li>Development URL on <code>main</code>, the current contract, which moves: '
-            f'<a href="{data["schemaId"]}">{data["schemaId"]}</a>.</li>',
+            f'<li>The same bytes at the release tag: <a href="{attr(tag_url)}">{tag_url}</a>, also fixed at '
+            f'commit <a href="{attr(blob_url)}">{pinned["commit"][:10]}</a>.</li>',
+            (f'<li>Logical schema identity (<code>$id</code>), alias registration pending: '
+             f'{code(data["schemaId"])}. Use the raw-tag resource above for published bytes.</li>'
+             if data.get('aliasPending') else
+             f'<li>{identity_label}: <a href="{attr(data["schemaId"])}">{data["schemaId"]}</a>.</li>'),
         ]
     else:
         links = [
             f'<li><strong>Development schema only</strong>, and it moves with <code>main</code>: '
-            f'<a href="{pinned["url"]}">{pinned["url"]}</a>. Read it as a review input, not a citable '
+            f'<a href="{attr(pinned["url"])}">{pinned["url"]}</a>. Read it as a review input, not a citable '
             'release.</li>',
             '<li>No w3id alias, release-tag URL or DOI exists for this type, so none is offered. Release '
             f'work is tracked in [{project}#10]({project_url}/issues/10) and shared publication in '
@@ -951,8 +975,8 @@ def render_location(data: dict) -> str:
             'is never hand-edited.</li>',
         ]
     links.append('<li>Schema-version registry: '
-                 f'<a href="{data["releases"]["urls"]["versions"]}"><code>schemas/versions.json</code></a> and '
-                 f'<a href="{data["releases"]["urls"]["guide"]}"><code>docs/SCHEMA-VERSIONS.md</code></a>.</li>')
+                 f'<a href="{attr(data["releases"]["urls"]["versions"])}"><code>schemas/versions.json</code></a> and '
+                 f'<a href="{attr(data["releases"]["urls"]["guide"])}"><code>docs/SCHEMA-VERSIONS.md</code></a>.</li>')
     return '<ul class="schema-links">\n' + '\n'.join(links) + '\n</ul>\n' + render_history(data)
 
 
@@ -966,13 +990,14 @@ def render_history(data: dict) -> str:
                    for name in ('Shared release', 'schemaVersion', 'Published', 'Fixed schema URL'))
     rows = []
     for line in lines:
-        release = f'<a href="{RELEASES_URL}{line["release"]}">{line["release"]}</a>'
+        release = f'<a href="{attr(RELEASES_URL + line["release"])}">{line["release"]}</a>'
         version = f'<code>{line["schemaVersion"]}</code>' + (' (the number, not a string)' if line['legacy'] else '')
         unchanged = (f'<span class="field-none">unchanged from {line["unchangedFrom"]}</span>'
                      if line['unchangedFrom'] else '')
-        alias = (f'<a href="{line["alias"]}">{line["alias"].split("fair-bioheaders/", 1)[1]}</a>'
-                 if line['alias']
-                 else '<span class="field-none">none published</span>')
+        alias = (code(line['alias'].split('fair-bioheaders/', 1)[1]) + ' (registration pending)'
+                 if line['alias'] and data.get('aliasPending') else
+                 f'<a href="{attr(line["alias"])}">{line["alias"].split("fair-bioheaders/", 1)[1]}</a>'
+                 if line['alias'] else '<span class="field-none">none published</span>')
         rows.append(f'<tr><th scope="row">{release}</th><td>{version}</td>'
                     f'<td>{line["date"]}{unchanged}</td><td>{alias}</td></tr>')
     label = f'{data["type"]} schema versions by shared release'
@@ -1025,8 +1050,8 @@ def render_provenance(data: dict) -> str:
         moving = (' Because this development URL moves, the table documents exactly that commit: refresh the '
                   'pin and regenerate before citing it.')
     return (f'<p class="reference-provenance" data-schema-type="{data["type"]}" '
-            f'data-schema-sha256="{pinned["sha256"]}">Generated from '
-            f'<a href="{pinned["url"]}"><code>{pinned["path"]}</code></a> of '
+            f'data-schema-sha256="{attr(pinned["sha256"])}">Generated from '
+            f'<a href="{attr(pinned["url"])}"><code>{pinned["path"]}</code></a> of '
             f'{pinned["repository"]} at <code>{pinned["ref"]}</code> (commit '
             f'<code>{pinned["commit"][:10]}</code>), {identity} '
             f'<code>{pinned["file"]}</code> — SHA-256 <code>{pinned["sha256"]}</code>. It documents '
@@ -1048,8 +1073,8 @@ def render_reference(data: dict) -> str:
         f'<p id="{page}-how-to-read" class="how-to-read">Every field of the contract appears here, including '
         'the fields and objects inherited from the shared core: nothing is left out because another type also '
         'uses it. <em>Required</em> means the key must be present; <em>when present, requires</em> lists the '
-        'members that become mandatory once you supply an optional object. Constraints are reproduced verbatim '
-        'from the schema, so a pattern you see here is the pattern the validator matches. Examples are the '
+        'members that become mandatory once you supply an optional object. Field rows quote direct constraints '
+        'such as patterns from the schema; conditional and cross-field requirements appear in the rules below. Examples are the '
         'values stated by the released example records, which are synthetic, or an illustrative value where no '
         'example reaches the field.</p>',
         render_table(data, data['groups'][0]),
@@ -1167,9 +1192,8 @@ def command_fetch() -> int:
     for section in ('files', 'references', 'examples'):
         for name, meta in provenance[section].items():
             url = meta['fetchUrl']
-            with urllib.request.urlopen(url, timeout=60) as response:
-                data = response.read()
-            target = SNAPSHOT_DIR / name
+            target = snapshot_target(SNAPSHOT_DIR, name)
+            data = fetch_bytes(url)
             target.parent.mkdir(parents=True, exist_ok=True)
             if not target.is_file() or target.read_bytes() != data:
                 target.write_bytes(data)

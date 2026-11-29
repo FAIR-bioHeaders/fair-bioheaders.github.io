@@ -25,8 +25,9 @@ Candidates and routing decisions are tracked in
 [issue #311](https://github.com/FAIR-bioHeaders/FAIR-bioHeaders-Specification/issues/311);
 the Zenodo DOI and community ledger is tracked in
 [issue #299](https://github.com/FAIR-bioHeaders/FAIR-bioHeaders-Specification/issues/299).
-These include specification v0.7.0 and toolkit v0.12.0 backfills, first deposits
-for gff3-validator and Nextflow, an archived Java snapshot, first releases for
-the language libraries, the Janeway plugin pilot release, K-REx grey-literature
-reports, CaltechDATA pilot data, and the separate Fulcrum book lane. None of these
-is a published deposit until its record is verified.
+These include the gff3-validator first Zenodo deposit, further Nextflow releases,
+an archived Java snapshot, first releases for the language libraries, the Janeway
+plugin pilot release, K-REx grey-literature reports, CaltechDATA pilot data, and
+the separate Fulcrum book lane. Specification v0.7.0 and toolkit v0.12.0 are
+already published and listed above. None of these is a published deposit until
+its record is verified.

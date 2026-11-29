@@ -309,6 +309,25 @@ def validate(inventory: dict, matrix: dict, errors: list, provenance: dict = Non
                 if str(npp.get(yaml_key)) != str(npp_row.get(row_key)):
                     errors.append(f'{NPP_PROFILE}: {label} {npp.get(yaml_key)!r} disagrees with the '
                                   f'pinned matrix row {npp_row.get(row_key)!r}')
+            # Every acceptance field this page RENDERS from the matrix row must
+            # equal the authoritative pinned profile. A matrix-only "decision"
+            # (fabricated, stale or pointer-changed) is a contradiction, not a
+            # display choice: it fails instead of rendering as recorded.
+            # YAML null normalizes across the two readers (plain 'null' vs
+            # None) but a MISSING profile field is never an implied null.
+            def normalized(value):
+                return None if value in (None, 'null', '') else value
+            for key in ('adoption_decision', 'version_direction', 'historical_acceptance'):
+                if key not in npp:
+                    errors.append(f'{NPP_PROFILE}: profile bytes lack {key}; a missing field is '
+                                  'not an implied null for the rendered provenance')
+                elif normalized(npp_row.get(key)) != normalized(npp.get(key)):
+                    errors.append(f'{MATRIX}: {NPP_TARGET}.{key} renders as '
+                                  f'{npp_row.get(key)!r} but the pinned profile says '
+                                  f'{npp.get(key)!r}')
+        elif targets.get(NPP_TARGET) and not npp:
+            errors.append(f'{NPP_PROFILE}: the matrix carries an {NPP_TARGET} row but no pinned '
+                          'profile bytes are available to cross-check them')
     types = matrix.get('header_types') or {}
     if len(types) != 4:
         errors.append(f'{MATRIX}: {len(types)} header types, expected FHR, FHP, FHGFF3 and FHT')
@@ -536,7 +555,7 @@ def render(inventory: dict, matrix: dict, provenance: dict, errors: list,
         render_target_table(matrix, provenance),
         '</section>\n<section id="type-status">\n<h2>Coverage by header type</h2>\n',
         '<p>Shared FH* terminology does not imply mapping parity. Only FHR has a v1 descriptive surface; the '
-        'other types wait for their own reviewed profiles, and FHT waits for a contract at all.</p>',
+        'other types wait for their own reviewed profiles — note that a type CONTRACT and its mapping are separate: FHT 1.0 is published (in v0.7.0) while its mapping remains deferred to its own follow-up.</p>',
         render_type_table(matrix),
         '</section>\n<section id="worked-example">\n<h2>One worked bundle, end to end</h2>\n',
         '<p>The v1 surface ships one curated example rather than a generated export: a schema-valid FHR source '

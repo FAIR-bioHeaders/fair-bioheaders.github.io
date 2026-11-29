@@ -270,6 +270,47 @@ class TargetSetAndNppGuards(unittest.TestCase):
             tools.validate(inventory(), matrix(), errors, prov, npp_text())
             self.assertTrue(any(f'lacks {key}' in e for e in errors), (key, errors))
 
+    def test_fabricated_matrix_acceptance_must_not_render_as_recorded(self):
+        # negative mismatches: every acceptance field rendered from the matrix
+        # must equal the pinned authoritative profile
+        for key, forged in (('adoption_decision', 'https://example.invalid/fabricated-acceptance'),
+                            ('version_direction', 'https://example.invalid/wrong-direction'),
+                            ('historical_acceptance', 'https://example.invalid/wrong-history')):
+            data = matrix()
+            data['targets'][tools.NPP_TARGET][key] = forged
+            errors = []
+            tools.validate(inventory(), data, errors, provenance(), npp_text())
+            self.assertTrue(any(f'{key} renders' in e and forged in e for e in errors), (key, errors))
+
+    def test_null_decision_may_not_be_forged_into_a_recorded_link_either(self):
+        # the reverse direction: profile says null, matrix would claim null is a
+        # URL decision only if mismatched — a genuine null on both sides passes
+        # (the clean pins ARE this control; here the matrix omits the key while
+        # the profile keeps null, which is a missing-field failure, not a null)
+        data = matrix()
+        del data['targets'][tools.NPP_TARGET]['adoption_decision']
+        errors = []
+        tools.validate(inventory(), data, errors, provenance(), npp_text())
+        self.assertTrue(any('lacks adoption_decision' in e for e in errors), errors)
+
+    def test_profile_must_carry_every_rendered_acceptance_field(self):
+        # a missing profile field is never an implied null: strip the
+        # version_direction line from the pinned profile header and demand the
+        # refusal
+        text = '\n'.join(line for line in npp_text().splitlines()
+                      if not line.startswith('version_direction:'))
+        errors = []
+        tools.validate(inventory(), matrix(), errors, provenance(), text)
+        self.assertTrue(any('profile bytes lack version_direction' in e for e in errors), errors)
+
+    def test_clean_pins_are_the_null_normalization_control(self):
+        # matrix spells the decision as plain 'null', profile as a real null:
+        # normalized equality must hold and produce no acceptance error
+        errors = []
+        tools.validate(inventory(), matrix(), errors, provenance(), npp_text())
+        self.assertFalse([e for e in errors if 'adoption_decision' in e
+                          or 'version_direction' in e or 'historical_acceptance' in e], errors)
+
     def test_matrix_row_and_profile_version_may_not_disagree(self):
         data = matrix()
         data['targets'][tools.NPP_TARGET]['candidate_version'] = '0.1.0-draft.3'

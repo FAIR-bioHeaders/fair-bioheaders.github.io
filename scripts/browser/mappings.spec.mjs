@@ -102,14 +102,50 @@ test('planned targets are not presented as available', async ({ page }) => {
       await expect(row).toContainText(/Planned: no v1 surface exists|Deferred to a separate follow-up/);
     }
     if (status === 'adoption-pending') {
+      // the NPP slice must present exactly what its pinned bytes say: the
+      // candidate version, a null decision rendered as null (never a link),
+      // the historical-only framing of the earlier acceptance, and the open
+      // Q3b production-verification limitation.
       await expect(row).toContainText('Adoption pending: corrected bytes landed');
       await expect(row).toContainText('awaiting its own dated artifact-specific acceptance');
+      await expect(row.locator('th')).toContainText('npp');
+      await expect(row).toContainText(topScalar(readFileSync(snapshot('npp-fhr-publication.yml'), 'utf8'), 'profile_version'));
+      await expect(row.locator('code', { hasText: /^null$/ })).toHaveCount(1);
+      await expect(row).toContainText('HISTORICAL, that version only');
+      await expect(row.locator('a[href$="null"]')).toHaveCount(0);
+    }
+    if (status === 'adopted-foundation') {
+      await expect(row).toContainText('Adopted foundation');
+      await expect(row).toContainText('official label withheld');
+    }
+    if (status === 'deferred') {
+      await expect(row).toContainText('Deferred to a separate follow-up');
     }
   }
   await expect(page.locator('#target-status')).toContainText('never available support');
+  // Q3b is stated as an open production-verification limitation on the page.
+  await expect(page.locator('#target-status')).toContainText('Q3b');
+  await expect(page.locator('#target-status')).toContainText('remains');
   // Coverage by type mirrors the pinned header_types statuses exactly.
   const types = page.locator('#type-status .field-table tbody tr');
   await expect(types).toHaveCount(Object.keys(headerTypes).length);
+  const typeWording = {
+    'adopted-foundation': 'Covered by the adopted v1 foundation',
+    'draft-fixture': 'Covered by the v1 assembly inventory',
+    'not-yet-profiled': 'Not profiled',
+    'deferred': 'Deferred to its own follow-up',
+    'blocked': 'Blocked on its contract',
+  };
+  for (const [name, status] of Object.entries(headerTypes)) {
+    const row = types.filter({ has: page.locator(`th:text-is("${name}")`) });
+    await expect(row).toHaveCount(1);
+    expect(typeWording[status], `pinned type status ${status} has no wording branch`).toBeTruthy();
+    await expect(row).toContainText(typeWording[status]);
+  }
+  // The contract-vs-mapping distinction: FHT's published type contract must
+  // not be conflated with its deferred mapping (issue-review P3 finding).
+  await expect(page.locator('#type-status')).toContainText('FHT 1.0 is published');
+  await expect(types.filter({ has: page.locator('th:text-is("FHT")') })).toContainText('Deferred');
 });
 
 test('the adoption state is stated and the withheld claims are absent', async ({ page }) => {
@@ -126,8 +162,8 @@ test('the adoption state is stated and the withheld claims are absent', async ({
   const inventoryStatus = topScalar(readFileSync(snapshot(INVENTORY), 'utf8'), 'status');
   expect(inventoryStatus).toBeTruthy();
   await expect(adoption).toContainText(`status: ${inventoryStatus}`);
-  await expect(adoption).toContainText('0.1.0-draft.1');
-  await expect(adoption).toContainText('0.13.1');
+  await expect(adoption).toContainText(topScalar(readFileSync(snapshot(INVENTORY), 'utf8'), 'profile_version'));
+  await expect(adoption).toContainText(provenance().runtimeExporter.toolkitVersion);
   await expect(adoption).toContainText('export-dcmi CLI');
   await expect(adoption).not.toContainText('ships anywhere else yet');
 });

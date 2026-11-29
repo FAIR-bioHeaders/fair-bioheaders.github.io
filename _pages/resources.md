@@ -113,5 +113,6 @@ To assemble a metadata record and a readable table in the browser, use the [FHR 
 ## Language libraries
 
 See [Tools and language guides](/tools/) for Python installation and separate
-native R, Node.js, Java and Julia source-build workflows. Their supported
-contracts and verification layers are independent of the browser tools.
+native R, Node.js and Julia source-build workflows, plus the archived Java
+reference guide. Their supported contracts and verification layers are
+independent of the browser tools.

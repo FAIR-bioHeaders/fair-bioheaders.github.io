@@ -1,9 +1,10 @@
 # Language library hub and current workflow
 
 `/language-libraries/` provides a human-facing route to Python and the existing
-R/Node.js/Java/Julia setup/API guides. Its table distinguishes published Python
-installation from the native guides' tested Git source builds. It does not
-repin those guides, expand their supported schemas or assert registry releases.
+R/Node.js/Julia setup/API guides, plus the archived Java historical reference.
+Its table distinguishes published Python installation from the native guides'
+tested Git source builds. It does not repin those guides, expand their supported
+schemas or assert registry releases.
 The hub lives under the Tools dropdown and is linked throughout `/guide/`.
 
 The current FHR-only guide recipe replaces the historical fhr0.3.3 walkthrough.

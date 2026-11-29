@@ -37,8 +37,9 @@ from HTML microdata. Structural validation does not verify files, parents or bio
 FHGM model 0.1 (shared v0.8.0) has a separate overview; it is not another header form.
 
 [Tools and language guides](https://fhref.org/tools/) distinguish the released
-Python toolkit from native R, Node.js, Java and Julia source libraries. Native
-library support is determined by each build, independently of specification releases.
+Python toolkit from native R, Node.js and Julia source libraries, and the
+archived Java historical reference. Native library support is determined by each
+build, independently of specification releases.
 
 The [FHR JavaScript guide](docs/metadata-viewer.md) teaches reading/querying JSON,
 changing a metadata copy, extracting an authored typed HTML microdata example,

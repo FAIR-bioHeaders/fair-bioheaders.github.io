@@ -77,6 +77,8 @@ older releases retain their original permissions.
 
 Browse the [FAIR-bioHeaders Zenodo community](https://zenodo.org/communities/fh-/) for archived project outputs. For a specific specification or software release, use the version DOI on its Zenodo record.
 
+Verified public deposits are listed on the [deposited materials](/deposited-materials/) page. Planned or held material is tracked separately in issue #311.
+
 ## Standards & adoption
 
 FHR is referenced in [ISO 25184:2026](https://www.iso.org/standard/89273.html), *Molecular biomarker analysis — Nucleotide sequencing — Verified next generation sequences (VNGS)* (edition 1, published 2026-04; ISO/TC 34/SC 16). The standard specifies requirements for reference next generation nucleotide sequences, including sequences that are accessible on the semantic web — the same provenance and metadata goals FHR was designed to support.

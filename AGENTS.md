@@ -341,12 +341,14 @@ axe/layout checks on all three pages in both themes and widths.
 
 ## Licensing policy
 
-**Software (new project-owned code from March 2025 onward):** MPL-2.0 — the family standard
-for new software contributions. Preserve historical USDA/public-domain or PDDL-era
-notices where supported by documented provenance; do not infer licensing from a
-contribution's date. This repository's `LICENSE` preserves prior MIT grants and
-third-party terms and asserts no USDA government-work status. Do not normalize old
-notices to the new license or "clean up" a historical PDDL/public-domain line.
+**Software (new project-owned code from March 2025 onward):** MPL-2.0 is the prospective
+family policy for new project-owned contributions. Dates alone do not establish the rights
+in existing material: for retained or historical material, determine status from file notices,
+version history and documented provenance, not from a contribution's date. Preserve historical
+USDA/public-domain or PDDL-era notices only where supported by documented provenance. This
+repository's `LICENSE` preserves prior MIT grants and third-party terms and asserts no USDA
+government-work status. Do not normalize old notices to the new license or "clean up" a
+historical PDDL/public-domain line.
 
 **Test datasets and generated databases:** ODbL-1.0 (Open Database License) for newly created
 project-owned database collections where the project has authority to grant database rights.
@@ -369,8 +371,11 @@ their source permissions and any documented authorization rather than inferring 
 public domain GBFF features, CC BY-SA 3.0 honeycomb derivatives). Do not apply a blanket
 license to a mixed fixture that contradicts any component's terms.
 
-**Preserved material:** Retain historical USDA/public-domain notices, previously distributed
-license permissions, third-party terms and immutable fixture bytes. Copying, converting,
+**Preserved material:** Retain, where present, any documented USDA/public-domain notices,
+previously distributed license permissions, third-party terms and immutable fixture bytes.
+This repository asserts no USDA government-work status: do not import government-work claims
+or USDA public-domain notices from companion repositories, and preserve such notices only
+where this repository's own documented provenance supports them. Copying, converting,
 annotating, packaging or generating derivatives from third-party material does not establish
 ownership or authority to relicense it. Preserve released artifact bytes (conformance vectors,
 example data, schema snapshots) as-is. Do not rewrite historical releases or silently
@@ -378,9 +383,10 @@ relicense upstream material. Keep README badges, package metadata and citation m
 consistent.
 
 **Biological imagery:** Image credits live in `_data/image_credits.yml` with detailed provenance
-in `docs/design.md`. Honeycomb derivatives are CC BY-SA 3.0; egg/tortoise derivatives are
-CC BY-SA 2.0; pineapple is CC BY-SA 4.0 — these retain their independent image licenses and
-are not governed by the project code license.
+in `docs/design.md`; per-image license terms and versions (honeycomb, compound eye, insect eggs,
+tortoise shell and pineapple derivatives) are authoritative in `images/biology/LICENSE.txt`.
+These images retain their independent image licenses and are not governed by the project code
+license.
 
 **Uncertainty:** Where rights or ODbL applicability are uncertain, document the specific
 question for maintainer disposition — do not invent permissions, ownership or legal

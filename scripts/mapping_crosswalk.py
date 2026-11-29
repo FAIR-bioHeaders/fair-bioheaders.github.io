@@ -295,7 +295,11 @@ def validate(inventory: dict, matrix: dict, errors: list, provenance: dict = Non
             ('official', 'declared_official', 'official flag'),
             ('adoption_decision', 'declared_adoption_decision', 'adoption decision'),
         ):
-            if meta_key in npp_meta and npp.get(yaml_key) != npp_meta[meta_key]:
+            if meta_key not in npp_meta:
+                # deleting a declaration must not silently delete the tripwire
+                errors.append(f'{NPP_PROFILE}: provenance lacks {meta_key}; the declared {label} '
+                              'is required so the pinned bytes can be cross-checked')
+            elif npp.get(yaml_key) != npp_meta[meta_key]:
                 errors.append(f'{NPP_PROFILE}: {label} is {npp.get(yaml_key)!r} in the pinned bytes, '
                               f'{npp_meta[meta_key]!r} declared in provenance')
         npp_row = targets.get(NPP_TARGET) or {}

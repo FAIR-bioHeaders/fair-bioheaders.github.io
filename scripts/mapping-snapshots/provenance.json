@@ -52,7 +52,7 @@
       "url": "https://github.com/FAIR-bioHeaders/FAIR-bioHeaders-Specification/blob/f958516ab1d41f74f1976e6e599cccdd84707cc8/tests/fixtures/mapping-proposal/source.json",
       "fetchUrl": "https://raw.githubusercontent.com/FAIR-bioHeaders/FAIR-bioHeaders-Specification/f958516ab1d41f74f1976e6e599cccdd84707cc8/tests/fixtures/mapping-proposal/source.json",
       "sha256": "78f75c880d69be4797509457b658068eb8cb46ab817986d8e2f442b96f07f0d6",
-      "retrieved": "2026-11-14"
+      "retrieved": "2026-11-29"
     },
     "context.json": {
       "role": "worked example: supplemental export context",
@@ -63,7 +63,7 @@
       "url": "https://github.com/FAIR-bioHeaders/FAIR-bioHeaders-Specification/blob/f958516ab1d41f74f1976e6e599cccdd84707cc8/tests/fixtures/mapping-proposal/context.json",
       "fetchUrl": "https://raw.githubusercontent.com/FAIR-bioHeaders/FAIR-bioHeaders-Specification/f958516ab1d41f74f1976e6e599cccdd84707cc8/tests/fixtures/mapping-proposal/context.json",
       "sha256": "f78102e9b41c76855e034769819b0a1272f1b20014d9f4dcb611925dc9163c6f",
-      "retrieved": "2026-11-14"
+      "retrieved": "2026-11-29"
     },
     "qualified-dc.ttl": {
       "role": "worked example: manually curated qualified-DC graph (not exporter output)",

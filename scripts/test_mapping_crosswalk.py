@@ -203,8 +203,6 @@ class ProvenanceRecord(unittest.TestCase):
         self.assertEqual(provenance['adoption']['upstreamStatus'], inventory()['status'])
 
 
-if __name__ == '__main__':
-    unittest.main()
 
 
 class TargetSetAndNppGuards(unittest.TestCase):
@@ -263,6 +261,15 @@ class TargetSetAndNppGuards(unittest.TestCase):
             tools.validate(inventory(), matrix(), errors, prov, npp_text())
             self.assertTrue(any('pinned bytes' in e for e in errors), (tamper, errors))
 
+    def test_deleting_a_declaration_cannot_delete_the_tripwire(self):
+        for key in ('declared_profile_version', 'declared_status', 'declared_official',
+                    'declared_adoption_decision'):
+            prov = provenance()
+            del prov['files'][tools.NPP_PROFILE][key]
+            errors = []
+            tools.validate(inventory(), matrix(), errors, prov, npp_text())
+            self.assertTrue(any(f'lacks {key}' in e for e in errors), (key, errors))
+
     def test_matrix_row_and_profile_version_may_not_disagree(self):
         data = matrix()
         data['targets'][tools.NPP_TARGET]['candidate_version'] = '0.1.0-draft.3'
@@ -278,3 +285,7 @@ class TargetSetAndNppGuards(unittest.TestCase):
         self.assertEqual(matrix()['header_types']['FHR']['released_schema_version'], '2.0')
 
 NPP_MSG = 'lacks'
+
+
+if __name__ == '__main__':
+    unittest.main()

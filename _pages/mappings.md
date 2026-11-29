@@ -180,7 +180,7 @@ DataCite, Crossref or the ARK community, and it is not a submission recipe.
 
 [spec]: https://github.com/FAIR-bioHeaders/FAIR-bioHeaders-Specification
 [dcmi]: https://www.dublincore.org/specifications/dublin-core/dcmi-terms/2020-01-20/
-[packet]: https://github.com/FAIR-bioHeaders/FAIR-bioHeaders-Specification/blob/1e6d692a37d55f322d7fa27c519b9a5254874e7e/docs/mappings/v1-adoption-packet.md
+[packet]: https://github.com/FAIR-bioHeaders/FAIR-bioHeaders-Specification/blob/f958516ab1d41f74f1976e6e599cccdd84707cc8/docs/mappings/v1-adoption-packet.md
 [canonical]: https://github.com/FAIR-bioHeaders/FAIR-bioHeaders-Specification/blob/main/mappings/fhr-jsonld-dcmi.yml
 [schemaorg]: https://github.com/FAIR-bioHeaders/FAIR-bioHeaders-Specification/blob/main/docs/SCHEMAORG-EXPORT.md
 [mlixs]: https://github.com/FAIR-bioHeaders/FAIR-bioHeaders-Specification/blob/main/docs/MAPPINGS.md

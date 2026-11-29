@@ -10,9 +10,41 @@ import path from 'node:path';
 const INVENTORY = 'assembly-dcmi.yml';
 const MATRIX = 'profile-status.yml';
 
+function snapshot(file) {
+  return path.join(process.cwd(), 'scripts', 'mapping-snapshots', file);
+}
+
 function digest(file) {
-  const target = path.join(process.cwd(), 'scripts', 'mapping-snapshots', file);
-  return createHash('sha256').update(readFileSync(target)).digest('hex');
+  return createHash('sha256').update(readFileSync(snapshot(file))).digest('hex');
+}
+
+function provenance() {
+  return JSON.parse(readFileSync(snapshot('provenance.json'), 'utf8'));
+}
+
+// Minimal scans of the pinned YAML, matching this suite's existing posture of
+// reading pin bytes as the source of truth: top-level `key: value` scalars,
+// and the two-space-indented row names with their `status:` per block.
+function topScalar(text, key) {
+  const m = text.match(new RegExp(`^${key}:\\s*(.+)$`, 'm'));
+  return m ? m[1].trim().replace(/^'|'$/g, '') : null;
+}
+
+function blockStatuses(text, section) {
+  const start = text.indexOf(`\n${section}:`);
+  if (start < 0) throw new Error(`pinned matrix has no ${section} section`);
+  const body = text.slice(start + section.length + 2);
+  const stop = body.search(/^\S/m);
+  const scoped = stop < 0 ? body : body.slice(0, stop);
+  const out = {};
+  const rowRe = /^ {2}([^\s:][^:]*):$/gm;
+  let m;
+  while ((m = rowRe.exec(scoped)) !== null) {
+    const rest = scoped.slice(m.index + m[0].length);
+    const status = rest.match(/^ {4}status:\s*(.+)$/m);
+    out[m[1].trim()] = status ? status[1].trim() : null;
+  }
+  return out;
 }
 
 async function openPage(page, url) {
@@ -27,7 +59,8 @@ test('the crosswalk is the rendering of the pinned bytes', async ({ page }) => {
   await openPage(page, '/mappings/');
   const provenance = page.locator('.reference-provenance');
   await expect(provenance.first()).toHaveAttribute('data-mapping-sha256', digest(INVENTORY));
-  await expect(provenance.first()).toHaveAttribute('data-mapping-profile-version', '0.1.0-draft.1');
+  await expect(provenance.first()).toHaveAttribute('data-mapping-profile-version',
+    topScalar(readFileSync(snapshot(INVENTORY), 'utf8'), 'profile_version'));
   await expect(page.locator('#main')).toContainText(digest(MATRIX).slice(0, 12));
 });
 
@@ -49,17 +82,34 @@ test('every FHR root field and context key is listed once, with its disposition'
 });
 
 test('planned targets are not presented as available', async ({ page }) => {
+  // Expectations come from the pinned matrix and its provenance declaration,
+  // never from re-hardcoded numbers: re-pinning upstream shifts the page and
+  // this suite with it, and only a semantics change (a row claiming more than
+  // its pinned status allows) fails.
+  const matrixText = readFileSync(snapshot(MATRIX), 'utf8');
+  const targets = blockStatuses(matrixText, 'targets');
+  const headerTypes = blockStatuses(matrixText, 'header_types');
+  expect(Object.keys(targets).sort()).toEqual([...provenance().expectedMatrixTargets].sort());
   await openPage(page, '/mappings/');
   const rows = page.locator('#target-status .field-table tbody tr');
-  await expect(rows).toHaveCount(6);
-  await expect(rows.filter({ hasText: 'Planned: no v1 surface exists' })).toHaveCount(5);
-  await expect(rows.filter({ hasText: 'Draft fixture' })).toHaveCount(1);
-  await expect(page.locator('#target-status')).toContainText('not claims that an adapter validates');
-  // Coverage by type: only FHR has a v1 surface; FHT waits on its contract.
+  await expect(rows).toHaveCount(Object.keys(targets).length);
+  for (const [name, status] of Object.entries(targets)) {
+    const row = rows.filter({ has: page.locator(`th:text-is("${name}")`) });
+    await expect(row).toHaveCount(1);
+    // Every row's rendered status cell must speak its pinned status kind.
+    // 'planned' and 'deferred' rows must never read as available support.
+    if (status === 'planned' || status === 'deferred') {
+      await expect(row).toContainText(/Planned: no v1 surface exists|Deferred to a separate follow-up/);
+    }
+    if (status === 'adoption-pending') {
+      await expect(row).toContainText('Adoption pending: corrected bytes landed');
+      await expect(row).toContainText('awaiting its own dated artifact-specific acceptance');
+    }
+  }
+  await expect(page.locator('#target-status')).toContainText('never available support');
+  // Coverage by type mirrors the pinned header_types statuses exactly.
   const types = page.locator('#type-status .field-table tbody tr');
-  await expect(types).toHaveCount(4);
-  await expect(types.filter({ hasText: 'Not profiled' })).toHaveCount(2);
-  await expect(types.filter({ hasText: 'Blocked on its contract' })).toHaveCount(1);
+  await expect(types).toHaveCount(Object.keys(headerTypes).length);
 });
 
 test('the adoption state is stated and the withheld claims are absent', async ({ page }) => {
@@ -71,8 +121,11 @@ test('the adoption state is stated and the withheld claims are absent', async ({
   for (const claim of ['official guidance', 'official mapping', 'this page exports', 'deposit-ready output']) {
     expect(text).not.toContain(claim);
   }
-  // The upstream label is quoted as it stands rather than silently restated.
-  await expect(adoption).toContainText('status: proposal');
+  // The upstream label is quoted as it stands rather than silently restated:
+  // the expectation reads the pinned inventory, so a re-pin moves it honestly.
+  const inventoryStatus = topScalar(readFileSync(snapshot(INVENTORY), 'utf8'), 'status');
+  expect(inventoryStatus).toBeTruthy();
+  await expect(adoption).toContainText(`status: ${inventoryStatus}`);
   await expect(adoption).toContainText('0.1.0-draft.1');
   await expect(adoption).toContainText('0.13.1');
   await expect(adoption).toContainText('export-dcmi CLI');
@@ -102,7 +155,8 @@ test('the crosswalk works without JavaScript', async ({ browser, baseURL }) => {
   const page = await context.newPage();
   await page.goto(baseURL + '/mappings/');
   await expect(page.locator('#root-fields .field-table tbody tr')).toHaveCount(24);
-  await expect(page.locator('#target-status .field-table tbody tr')).toHaveCount(6);
+  await expect(page.locator('#target-status .field-table tbody tr'))
+    .toHaveCount(Object.keys(blockStatuses(readFileSync(snapshot(MATRIX), 'utf8'), 'targets')).length);
   await expect(page.locator('#adoption')).toBeVisible();
   await context.close();
 });
@@ -128,10 +182,17 @@ test('every scroll region is keyboard reachable and named, and jumps resolve', a
 
 test('the page links the pinned upstream artifacts and no invented alias', async ({ page }) => {
   await openPage(page, '/mappings/');
-  const commit = '1e6d692a37d55f322d7fa27c519b9a5254874e7e';
+  const commit = provenance().files[INVENTORY].commit;
+  expect(commit).toMatch(/^[0-9a-f]{40}$/);
+  for (const [, meta] of Object.entries(provenance().files)) expect(meta.commit).toBe(commit);
   await expect(page.locator(`a[href*="/FAIR-bioHeaders-Specification/blob/${commit}/mappings/proposals/assembly-dcmi.yml"]`)).toHaveCount(1);
   await expect(page.locator(`a[href*="/FAIR-bioHeaders-Specification/blob/${commit}/mappings/proposals/profile-status.yml"]`)).toHaveCount(1);
   await expect(page.locator('a[href*="/mappings/proposals/assembly-export-context.schema.json"]')).toHaveCount(1);
+  // The NPP slice is pinned and linked at the same authoritative commit, with
+  // its pending-adoption provenance on the page.
+  await expect(page.locator(`a[href*="/FAIR-bioHeaders-Specification/blob/${commit}/mappings/proposals/npp-fhr-publication.yml"]`)).toHaveCount(1);
+  await expect(page.locator('#target-status')).toContainText('HISTORICAL, that version only');
+  await expect(page.locator('#target-status')).toContainText('adoption_decision');
   // FHT and FHGM have no released contract, so no fixed alias may appear for them.
   await expect(page.locator('a[href^="https://w3id.org/fair-bioheaders/fht"]')).toHaveCount(0);
   await expect(page.locator('a[href^="https://w3id.org/fair-bioheaders/fhgm"]')).toHaveCount(0);

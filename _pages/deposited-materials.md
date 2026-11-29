@@ -7,7 +7,7 @@ sitemap: false
 
 FAIR BioHeaders coordinates deposits across K-REx, CaltechDATA and Zenodo. The
 authoritative strategy is
-[docs/DEPOSITION-STRATEGY.md](https://github.com/FAIR-bioHeaders/FAIR-bioHeaders-Specification/blob/main/docs/DEPOSITION-STRATEGY.md).
+[docs/DEPOSITION-STRATEGY.md](https://github.com/FAIR-bioHeaders/FAIR-bioHeaders-Specification/blob/66b935c433cae60e184af0ce3a1c9661b794ecb9/docs/DEPOSITION-STRATEGY.md).
 This page lists only materials whose public record identity, version, destination
 and publication state have been verified. Planned or held material is not listed
 as deposited.

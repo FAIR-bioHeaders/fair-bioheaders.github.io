@@ -13,6 +13,7 @@ SITEMAP = (
     f'<url><loc>{ORIGIN}/resources/</loc></url>'
     f'<url><loc>{ORIGIN}/guide/</loc></url>'
     f'<url><loc>{ORIGIN}/table-builder/</loc></url>'
+    f'<url><loc>{ORIGIN}/fhgm-builder/</loc></url>'
     f'<url><loc>{ORIGIN}/metadata-viewer/</loc></url>'
     f'<url><loc>{ORIGIN}/specifications/</loc></url>'
     f'<url><loc>{ORIGIN}/specifications/fhr/</loc></url>'
@@ -20,6 +21,14 @@ SITEMAP = (
     f'<url><loc>{ORIGIN}/specifications/fhp/</loc></url>'
     f'<url><loc>{ORIGIN}/specifications/fhgff3/</loc></url>'
     f'<url><loc>{ORIGIN}/specifications/fhgm/</loc></url>'
+    f'<url><loc>{ORIGIN}/mappings/</loc></url>'
+    f'<url><loc>{ORIGIN}/tools/</loc></url>'
+    f'<url><loc>{ORIGIN}/tools/r/</loc></url>'
+    f'<url><loc>{ORIGIN}/tools/javascript/</loc></url>'
+    f'<url><loc>{ORIGIN}/tools/java/</loc></url>'
+    f'<url><loc>{ORIGIN}/tools/julia/</loc></url>'
+    f'<url><loc>{ORIGIN}/language-libraries/</loc></url>'
+    f'<url><loc>{ORIGIN}/support/</loc></url>'
     f'<url><loc>{ORIGIN}/publication/x</loc></url>'
     '</urlset>'
 )
@@ -37,6 +46,7 @@ def fake_fetch(overrides=None):
         '/resources/': (200, 'text/html', b'<html></html>'),
         '/guide/': (200, 'text/html', b'<html></html>'),
         '/table-builder/': (200, 'text/html', b'<html></html>'),
+        '/fhgm-builder/': (200, 'text/html', b'<html></html>'),
         '/metadata-viewer/': (200, 'text/html', b'<html></html>'),
         '/specifications/': (200, 'text/html', b'<html></html>'),
         '/specifications/fhr/': (200, 'text/html', b'<html></html>'),
@@ -44,6 +54,14 @@ def fake_fetch(overrides=None):
         '/specifications/fhp/': (200, 'text/html', b'<html></html>'),
         '/specifications/fhgff3/': (200, 'text/html', b'<html></html>'),
         '/specifications/fhgm/': (200, 'text/html', b'<html></html>'),
+        '/mappings/': (200, 'text/html', b'<html></html>'),
+        '/tools/': (200, 'text/html', b'<html></html>'),
+        '/tools/r/': (200, 'text/html', b'<html></html>'),
+        '/tools/javascript/': (200, 'text/html', b'<html></html>'),
+        '/tools/java/': (200, 'text/html', b'<html></html>'),
+        '/tools/julia/': (200, 'text/html', b'<html></html>'),
+        '/language-libraries/': (200, 'text/html', b'<html></html>'),
+        '/support/': (200, 'text/html', b'<html></html>'),
         '/publication/x': (200, 'text/html', b'<html></html>'),
     }
     if overrides:

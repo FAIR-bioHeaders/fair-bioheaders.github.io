@@ -13,20 +13,29 @@ import xml.etree.ElementTree as ET
 ORIGIN = 'https://fhref.org'
 # Indexable routes, allow-listed: a new public page must be added here and to
 # scripts/check_deployed.py in the same change that publishes it.
-INDEXABLE_PAGES = ('/', '/publications/', '/resources/', '/guide/', '/table-builder/',
+INDEXABLE_PAGES = ('/', '/publications/', '/resources/', '/guide/', '/table-builder/', '/fhgm-builder/',
                    '/metadata-viewer/', '/specifications/', '/specifications/fhr/',
                    '/specifications/fht/', '/specifications/fhp/', '/specifications/fhgff3/',
-                   '/specifications/fhgm/', '/support/')
+                   '/specifications/fhgm/', '/mappings/', '/tools/', '/tools/r/',
+                   '/tools/javascript/', '/tools/java/', '/tools/julia/', '/language-libraries/', '/support/')
 INDEXABLE_PREFIXES = ('/publication/',)
 # The four header-type reference pages, each pinned to one schema snapshot.
 SCHEMA_PAGES = {
     'fhr': ('FHR', 'fhr-v0.6.0.json'),
-    'fht': ('FHT', 'fht-draft.json'),
+    'fht': ('FHT', 'fht-v0.7.0.json'),
     'fhp': ('FHP', 'fhp-v0.6.0.json'),
     'fhgff3': ('FHGFF3', 'fhgff3-v0.6.0.json'),
 }
 SCHEMA_SNAPSHOTS = Path(__file__).resolve().parent / 'schema-snapshots'
-RELEASED_TYPES = ('FHR', 'FHP', 'FHGFF3')
+# The pinned mapping v1 surface behind the generated /mappings/ crosswalk.
+MAPPING_SNAPSHOTS = Path(__file__).resolve().parent / 'mapping-snapshots'
+MAPPING_INVENTORY = 'assembly-dcmi.yml'
+# Unrecorded label/deposit/browser-converter claims stay forbidden despite the
+# shipped narrow runtime exporter. scripts/mapping_crosswalk.py guards the generated
+# fragment; this guards what actually renders, including the hand-written prose.
+MAPPING_FORBIDDEN = ('official guidance', 'official mapping', 'unmappable', 'this page exports',
+                     'deposit-ready output')
+RELEASED_TYPES = ('FHR', 'FHP', 'FHGFF3', 'FHT')
 MATHJAX_INTEGRITY = 'sha384-Wuix6BuhrWbjDBs24bXrjf4ZQ5aFeFWBuKkFekO2t8xFU0iNaLQfp2K6/1Nxveei'
 MATHJAX_URL = 'https://cdn.jsdelivr.net/npm/mathjax@3.2.2/es5/tex-mml-chtml.js'
 
@@ -39,6 +48,8 @@ class Page(HTMLParser):
         self.scripts = []
         self.icons = []
         self.references = []
+        self.reference_count = 0
+        self.citation_errors = []
         self.json_errors = []
         self.cite_buttons = set()
         self.cite_outputs = set()
@@ -49,6 +60,17 @@ class Page(HTMLParser):
 
     def handle_starttag(self, tag, attributes):
         attrs = dict(attributes)
+        classes = set(attrs.get('class', '').split())
+        if tag == 'div' and 'reference' in classes:
+            self.reference_count += 1
+        for element, class_name, binding in (
+            ('button', 'cite-button', 'data-cite-key'),
+            ('button', 'cite-copy', 'data-cite-copy'),
+            ('pre', 'cite-output', 'data-cite-output'),
+            ('div', 'cite-panel', 'data-cite-panel'),
+        ):
+            if tag == element and class_name in classes and not attrs.get(binding):
+                self.citation_errors.append(f'{class_name} lacks {binding}')
         if attrs.get('id'):
             if attrs['id'] in self.ids:
                 self.duplicate_ids.add(attrs['id'])
@@ -118,23 +140,35 @@ def parse_srcset(value):
     return urls
 
 
-REFERENCE_RE = re.compile(r'<div class="reference"([^>]*)>')
+class ReferenceBlocks(HTMLParser):
+    """Find reference divs independent of attribute order, quoting and class order."""
+    def __init__(self, text):
+        super().__init__(convert_charrefs=True)
+        self.text, self.stack, self.blocks = text, [], []
+        self.offsets = [0]
+        for line in text.splitlines(keepends=True):
+            self.offsets.append(self.offsets[-1] + len(line))
+        self.feed(text)
+
+    def source_offset(self):
+        line, column = self.getpos()
+        return self.offsets[line - 1] + column
+
+    def handle_starttag(self, tag, attributes):
+        if tag == 'div':
+            self.stack.append((self.source_offset(), dict(attributes)))
+
+    def handle_endtag(self, tag):
+        if tag == 'div' and self.stack:
+            start, attrs = self.stack.pop()
+            if 'reference' in attrs.get('class', '').split():
+                self.blocks.append((start, attrs, self.text[start:self.source_offset()] + '</div>'))
 
 
 def iter_references(text):
-    """Yield (start_tag_attrs, inner_html) for each .reference div.
-
-    Divs nest (the citation panel), so scan with a depth counter rather than a
-    non-greedy match that would stop at the first closing tag.
-    """
-    for match in REFERENCE_RE.finditer(text):
-        depth = 1
-        pos = match.end()
-        for div in re.finditer(r'<div\b|</div>', text[pos:]):
-            depth += 1 if div.group(0).startswith('<div') else -1
-            if depth == 0:
-                yield match.group(1), text[pos:pos + div.start()]
-                break
+    """Yield attributes and complete HTML for each reference, including nested divs."""
+    for _, attrs, block in sorted(ReferenceBlocks(text).blocks):
+        yield attrs, block
 
 
 class MicrodataParser(HTMLParser):
@@ -283,11 +317,19 @@ def jsonld_container_errors(article, relative):
 
 
 def reference_errors(relative, text, page):
-    errors = []
-    for head, block in iter_references(text):
-        if 'itemscope' not in head or 'itemtype="https://schema.org/' not in head:
+    errors = [f'{relative}: {error}' for error in page.citation_errors]
+    references = list(iter_references(text))
+    if len(references) != page.reference_count:
+        errors.append(f'{relative}: unclosed reference block')
+    reference_keys = set()
+    for attrs, block in references:
+        if attrs.get('id'):
+            reference_keys.add(attrs['id'])
+        else:
+            errors.append(f'{relative}: reference block lacks an id')
+        if 'itemscope' not in attrs or not attrs.get('itemtype', '').startswith('https://schema.org/'):
             errors.append(f'{relative}: reference block lacks itemscope/itemtype')
-        root = MicrodataParser(f'<div{head}>{block}</div>').root or {'type': '', 'props': {}}
+        root = MicrodataParser(block).root or {'type': '', 'props': {}}
         props = root.get('props', {})
         if not props.get('name'):
             errors.append(f'{relative}: reference block lacks a name')
@@ -316,6 +358,8 @@ def reference_errors(relative, text, page):
             if not props.get('datePublished'):
                 errors.append(f'{relative}: article reference lacks datePublished')
             errors.extend(container_hierarchy_errors(root, relative))
+    for key in sorted(reference_keys.symmetric_difference(page.cite_buttons)):
+        errors.append(f'{relative}: reference/cite button mismatch for {key}')
     expected = page.cite_buttons
     for label, actual in (
         ('output', page.cite_outputs),
@@ -324,6 +368,25 @@ def reference_errors(relative, text, page):
     ):
         for key in sorted(expected.symmetric_difference(actual)):
             errors.append(f'{relative}: cite button/{label} mismatch for {key}')
+    return errors
+
+
+
+def publication_identity_errors(article, page, relative):
+    """Tie Highwire, JSON-LD and visible DOI links to the same publication identity."""
+    errors = []
+    identifier = article.get('identifier') or {}
+    doi = identifier.get('value', '') if isinstance(identifier, dict) else ''
+    if not isinstance(doi, str) or not re.fullmatch(r'10\.\d{4,9}/\S+', doi):
+        errors.append(f'{relative}: invalid publication DOI identifier')
+        return errors
+    if page.metas.get('citation_doi') != doi:
+        errors.append(f'{relative}: Highwire/JSON-LD DOI mismatch')
+    if page.metas.get('citation_title') != article.get('headline', article.get('name')):
+        errors.append(f'{relative}: Highwire/JSON-LD title mismatch')
+    uri = 'https://doi.org/' + doi
+    if article.get('sameAs') != uri or uri not in page.links:
+        errors.append(f'{relative}: publication DOI link/JSON-LD mismatch')
     return errors
 
 
@@ -341,12 +404,11 @@ def resource_errors(text):
         if any(link.startswith(base + repo) for link in links):
             errors.append(f'resources: obsolete active converter link {repo}')
     references = {}
-    for head, block in iter_references(text):
-        match = re.search(r'\bid="([^"]+)"', head)
-        if match:
-            references[match[1]] = MicrodataParser(f'<div{head}>{block}</div>').root
+    for attrs, block in iter_references(text):
+        if attrs.get('id'):
+            references[attrs['id']] = MicrodataParser(block).root
     expected = {
-        'FHR_Specification': ('FHR Specification', 'FAIR-bioHeaders-Specification',
+        'FHR_Specification': ('FAIR-bioHeaders Specification', 'FAIR-bioHeaders-Specification',
                               '10.5281/zenodo.6762549'),
         'FHR_File_Converter': ('FHR File Converter', 'FAIR-bioHeaders-Tools',
                               '10.5281/zenodo.6762547'),
@@ -474,6 +536,20 @@ def mathjax_errors(page):
     return []
 
 
+def sitemap_route_errors(urls):
+    """Require the production origin and every adopted indexable route offline too."""
+    errors = []
+    for url in urls:
+        parts = urlsplit(url)
+        if f'{parts.scheme}://{parts.netloc}' != ORIGIN:
+            errors.append(f'Sitemap URL outside the production origin: {url}')
+    present = set(urls)
+    for path in INDEXABLE_PAGES:
+        if ORIGIN + path not in present:
+            errors.append(f'Sitemap missing required page: {path}')
+    return errors
+
+
 def sitemap_path_allowed(path):
     """True when a sitemap URL is one of the indexable routes."""
     return path in INDEXABLE_PAGES or path.startswith(INDEXABLE_PREFIXES)
@@ -512,53 +588,103 @@ def schema_reference_errors(relative, text):
             errors.append('a scrollable field reference table is not keyboard reachable and named')
     if 'schema-links' not in text:
         errors.append('no schema location block')
+    expected_release = 'v0.7.0' if page_type == 'FHT' else 'v0.6.0'
+    expected_alias = f'https://w3id.org/fair-bioheaders/{match.group(1)}/{expected_release}'
+    if expected_alias not in text:
+        errors.append(f'{page_type} page does not link its fixed release schema URL')
+    if page_type in RELEASED_TYPES and 'versions.json' not in text:
+        errors.append(f'{page_type} page does not link the schema-version registry')
     if page_type == 'FHT':
-        if 'spec-notice--draft' not in text:
-            errors.append('the FHT reference page lacks its draft notice')
-        if 'w3id.org/fair-bioheaders/fht' in text:
-            errors.append('the FHT draft page links a released alias that does not exist')
-    else:
-        if f'w3id.org/fair-bioheaders/{match.group(1)}/v' not in text:
-            errors.append(f'{page_type} page does not link its fixed release schema URL')
-        if page_type in RELEASED_TYPES and 'versions.json' not in text:
-            errors.append(f'{page_type} page does not link the schema-version registry')
+        if 'spec-notice--draft' in text:
+            errors.append('the released FHT reference page retains a current draft notice')
+        cited = re.findall(r'href="(https://w3id.org/fair-bioheaders/fht/[^"]+)"', text)
+        if any(url.rstrip('/') != expected_alias for url in cited):
+            errors.append('the FHT reference page links an unsupported release alias')
     return errors
 
 
 FHGM_PAGE = 'specifications/fhgm/index.html'
-FHGM_AUTHORITY = 'FAIR-bioHeaders-Specification/blob/main/docs/FHGM.md'
+FHGM_AUTHORITY = 'FAIR-bioHeaders-Specification/blob/v0.8.0/model-contracts/fhgm/0.1/publication.json'
 
 
-def fhgm_draft_errors(relative, text):
-    """Keep the FHGM page a draft overview of a proposal with no contract.
+def mapping_page_errors(relative, text):
+    """Keep the generated /mappings/ crosswalk honest in the rendered page.
 
-    The four generated references above are backed by pinned schema bytes; FHGM
-    has no contract to inventory, so its page must look like a draft and say so:
-    a visible draft notice, a link to the authoritative shared docs/FHGM.md, no
-    generated field reference dressed up as a contract, and no invented release
-    alias. This mirrors the FHT draft rules for a type one step earlier.
+    The fragment itself is diffed against the pinned mapping bytes by
+    `scripts/mapping_crosswalk.py --check` (and by test_mapping_crosswalk.py); this is
+    the matching rendered check. It proves the page still shows the pinned revision,
+    still uses the inventory's own vocabulary, and still does not claim the two things
+    the recorded scope forbids: an ungranted official status, deposit readiness or browser conversion.
+    """
+    if relative != 'mappings/index.html':
+        return []
+    errors = []
+    inventory = MAPPING_SNAPSHOTS / MAPPING_INVENTORY
+    if inventory.is_file():
+        expected = hashlib.sha256(inventory.read_bytes()).hexdigest()
+        if f'data-mapping-sha256="{expected}"' not in text:
+            errors.append('the rendered crosswalk is not the one generated from the pinned '
+                          f'bytes of {MAPPING_INVENTORY}')
+    else:
+        errors.append(f'pinned mapping inventory {MAPPING_INVENTORY} is missing')
+    for marker, why in (('Not projected by mapping v1', 'the inventory disposition vocabulary'),
+                        ('withheld', 'the withheld-label notice'),
+                        ('0.1.0-draft.1', 'the pinned profile version')):
+        if marker not in text:
+            errors.append(f'the /mappings/ page lost {why} ("{marker}")')
+    lowered = text.lower()
+    for phrase in MAPPING_FORBIDDEN:
+        if phrase in lowered:
+            errors.append(f'the /mappings/ page says "{phrase}", which the withheld label and the '
+                          'absent exporter do not support')
+    if 'FAIR-bioHeaders-Specification/blob/' not in text:
+        errors.append('the /mappings/ page does not link the pinned upstream artifact')
+    for table in re.findall(r'<table\b.*?</table>', text, re.DOTALL):
+        if '<caption' not in table:
+            errors.append('a crosswalk table has no <caption>')
+        heads = re.findall(r'<th\b([^>]*)>', table)
+        if not heads or not all('scope=' in head for head in heads):
+            errors.append('a crosswalk table has a header cell without scope=')
+    for region in re.findall(r'<div class="field-table"[^>]*>', text):
+        if 'tabindex="0"' not in region or 'role="region"' not in region or 'aria-label=' not in region:
+            errors.append('a scrollable crosswalk table is not keyboard reachable and named')
+    return errors
+
+
+def fhgm_native_errors(relative, text):
+    """Keep the published native overview distinct from generated header types.
+
+    FHGM0.1 is published in shared v0.8.0, selected outside model records.
+    The existing overview links immutable source facts without introducing a
+    header selector/inventory or presenting a pending native alias as live.
     """
     if relative != FHGM_PAGE:
         return []
-    class AuthorityLinkParser(HTMLParser):
-        found = False
+
+    class Links(HTMLParser):
+        def __init__(self):
+            super().__init__()
+            self.hrefs = []
 
         def handle_starttag(self, tag, attributes):
-            if tag == 'a' and dict(attributes).get('href') == (
-                    f'https://github.com/FAIR-bioHeaders/{FHGM_AUTHORITY}'):
-                self.found = True
+            if tag == 'a':
+                self.hrefs.append(dict(attributes).get('href', ''))
 
-    authority = AuthorityLinkParser()
-    authority.feed(text)
+    links = Links()
+    links.feed(text)
     errors = []
-    if 'spec-notice--draft' not in text:
-        errors.append('the FHGM draft page lacks its draft notice')
-    if not authority.found:
-        errors.append('the FHGM draft page does not link the authoritative docs/FHGM.md')
-    if 'w3id.org/fair-bioheaders/fhgm' in text:
-        errors.append('the FHGM draft page links a released alias that does not exist')
+    if 'data-fhgm-release="v0.8.0"' not in text or 'data-fhgm-contract-version="0.1"' not in text:
+        errors.append('the FHGM native page lacks its published model/version notice')
+    if f'https://github.com/FAIR-bioHeaders/{FHGM_AUTHORITY}' not in links.hrefs:
+        errors.append('the FHGM native page does not link its immutable publication.json authority')
+    if 'spec-notice--draft' in text:
+        errors.append('the published FHGM native page retains a current draft notice')
+    if any(url.startswith('https://w3id.org/fair-bioheaders/fhgm') for url in links.hrefs):
+        errors.append('the FHGM native page invents an FHGM header alias')
+    if any(url.startswith('https://w3id.org/fair-bioheaders/model-contracts/fhgm') for url in links.hrefs):
+        errors.append('the FHGM native page links the pending native alias as live')
     if 'field-table' in text or 'reference-provenance' in text:
-        errors.append('the FHGM draft page carries a generated field reference; FHGM has no contract to inventory')
+        errors.append('the FHGM native page carries an unrequested generated header inventory')
     return errors
 
 
@@ -609,7 +735,8 @@ def check(root):
             errors.extend(resource_errors(file.read_text()))
         errors.extend(f'{relative}: {error}' for error in mathjax_errors(page))
         errors.extend(f'{relative}: {error}' for error in schema_reference_errors(relative, file.read_text()))
-        errors.extend(f'{relative}: {error}' for error in fhgm_draft_errors(relative, file.read_text()))
+        errors.extend(f'{relative}: {error}' for error in fhgm_native_errors(relative, file.read_text()))
+        errors.extend(f'{relative}: {error}' for error in mapping_page_errors(relative, file.read_text()))
     # Also check font and image references in CSS, including missing vendored assets.
     for file in root.rglob('*.css'):
         css = file.read_text()
@@ -626,6 +753,7 @@ def check(root):
     sitemap = ET.parse(root / 'sitemap.xml')
     urls = [loc.text for loc in sitemap.findall('.//{http://www.sitemaps.org/schemas/sitemap/0.9}loc')]
     require(len(urls) == len(set(urls)), 'Sitemap contains duplicate URLs')
+    errors.extend(sitemap_route_errors(urls))
     for url in urls:
         path = urlsplit(url).path
         require(resolve(path).is_file(), f'Sitemap has missing page: {url}')
@@ -686,6 +814,7 @@ def check(root):
             require(bool(article.get('datePublished')), f'{relative}: ScholarlyArticle missing datePublished')
             require(bool(article.get('author')), f'{relative}: ScholarlyArticle missing authors')
             errors.extend(jsonld_container_errors(article, relative))
+            errors.extend(publication_identity_errors(article, page, relative))
             require(any('citation_title' == key for key in page.metas),
                     f'{relative}: missing Highwire citation_title meta')
             require(any('citation_author' == key for key in page.metas),

@@ -1,11 +1,13 @@
 import { test, expect } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
+import { focusFirstLink, prepareClipboard, copiedText } from './engine-helpers.mjs';
 
 // Representative pages: home (h-cards, theme), publications (cite controls),
 // resources (repo references + citations).
 const PAGES = ['/', '/publications/', '/guide/', '/resources/', '/table-builder/', '/metadata-viewer/',
   '/specifications/', '/specifications/fhr/', '/specifications/fht/', '/specifications/fhp/',
-  '/specifications/fhgff3/', '/specifications/fhgm/'];
+  '/specifications/fhgff3/', '/specifications/fhgm/', '/mappings/',
+  '/tools/', '/tools/r/', '/tools/javascript/', '/tools/java/', '/tools/julia/'];
 
 // Inspect settled layouts, not the intro animation or a fallback-font frame.
 test.beforeEach(async ({ page }) => {
@@ -57,9 +59,12 @@ test.describe('layout and motion', () => {
 });
 
 test.describe('keyboard and theme', () => {
-  test('skip link focuses the main landmark', async ({ page }) => {
+  test('skip link focuses the main landmark', async ({ page, browserName }) => {
     await openPage(page, '/');
-    await page.keyboard.press('Tab');
+    // WebKit's platform default keeps links out of the sequential Tab order
+    // entirely (engine-helpers.mjs), so the keyboard path is asserted where
+    // Tab reaches links and the activation contract is asserted everywhere.
+    await focusFirstLink(page, browserName, '.skip-link');
     await expect(page.locator('.skip-link')).toBeFocused();
     await page.keyboard.press('Enter');
     await expect(page.locator('#main')).toBeFocused();
@@ -99,8 +104,8 @@ test.describe('keyboard and theme', () => {
 });
 
 test.describe('citation controls', () => {
-  test('Cite reveals BibTeX and Copy updates the button', async ({ page, context }) => {
-    await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  test('Cite reveals BibTeX and Copy updates the button', async ({ page, context, browserName }) => {
+    await prepareClipboard(page, context, browserName);
     await openPage(page, '/resources/');
     const reference = page.locator('#Wright2024');
     await reference.locator('.cite-button').click();
@@ -109,8 +114,7 @@ test.describe('citation controls', () => {
     await expect(output).toContainText('@article{Wright2024,');
     await reference.locator('.cite-copy').click();
     await expect(reference.locator('.cite-copy')).toHaveText('Copied');
-    const clipboard = await page.evaluate(() => navigator.clipboard.readText());
-    expect(clipboard).toContain('@article{Wright2024,');
+    expect(await copiedText(page, browserName)).toContain('@article{Wright2024,');
   });
 
   test('Copy falls back when the Clipboard API rejects', async ({ page }) => {
@@ -145,9 +149,14 @@ test.describe('citation controls', () => {
 });
 
 test.describe('accessibility', () => {
+  // axe-core's in-page analysis is the slowest step of the suite on Firefox
+  // (the 2026-11-19 final matrix had three /specifications/ scans exceed the
+  // 30 s default under four-worker contention — timeouts, not violations:
+  // every scan that completed reported zero violations on all engines).
   for (const path of PAGES) {
     for (const value of ['light', 'dark']) {
       test(`axe passes on ${path} (${value})`, async ({ page }) => {
+        test.setTimeout(120000);
         await withTheme(page, value);
         await openPage(page, path);
         // The existing ready handler makes code scrollers keyboard reachable.
@@ -159,3 +168,20 @@ test.describe('accessibility', () => {
     }
   }
 });
+
+// These source-build guides must not silently become registry/released-type claims.
+for (const [language, revision] of Object.entries({
+  r: 'e458dd660bed6cfbbba6080df95b4bd5f3cfc6a3',
+  javascript: 'ab4158aad46aa04f8eca8e74ea0055bf410c28dd',
+  java: '379facafef1356e42d6a1e567453db648a1287ab',
+  julia: 'd5aa9a5f82d744178dfa1ddeb6ede2bc0925a606'
+})) {
+  test(`source support boundaries on /tools/${language}/`, async ({ page }) => {
+    await openPage(page, `/tools/${language}/`);
+    const content = page.locator('.page__content');
+    await expect(content).toContainText(revision);
+    await expect(content).toContainText('not support for the subsequently published');
+    await expect(content.locator('a[href="/tools/"]')).toBeVisible();
+    await expect(content.locator('a[href="/metadata-viewer/"]')).toBeVisible();
+  });
+}

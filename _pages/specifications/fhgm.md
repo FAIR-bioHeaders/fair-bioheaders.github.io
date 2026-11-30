@@ -1,159 +1,107 @@
 ---
-title: "FHGM gene model records (Draft)"
+title: "FHGM native gene model records"
 permalink: /specifications/fhgm/
-excerpt: "Draft overview of FHGM (FAIR Header Gene Model): model-level records for gene-model contributions, piloted as x- extension records inside FHGFF3 annotations. No contract, no schemaVersion, no fixed alias, no toolkit, validator or builder support."
+excerpt: "Published FHGM native model contract 0.1 in shared v0.8.0: source identity, separate validation layers and runtime boundaries."
 ---
 
-<div class="spec-notice spec-notice--draft" role="note">
-  <p><strong>FHGM is a draft proposal, not a contract.</strong> There is no
-  released JSON Schema or LinkML model for FHGM, no <code>schemaVersion</code>
-  value, no fixed <code>w3id</code> alias and no entry in the version registry
-  <a href="https://github.com/FAIR-bioHeaders/FAIR-bioHeaders-Specification/blob/main/schemas/versions.json"><code>schemas/versions.json</code></a>,
-  which lists released contracts only. No toolkit, validator or builder support
-  is claimed: <code>bioheaders</code>, the
-  <a href="https://github.com/FAIR-bioHeaders/gff3-validator">gff3-validator</a>
-  and the <a href="/table-builder/">table builder</a> do not process FHGM
-  records. This page also carries <strong>no field inventory</strong> — there
-  is no contract to inventory; the candidate fields are review input, not
-  adopted names (see below). The authoritative draft overview is
-  <a href="https://github.com/FAIR-bioHeaders/FAIR-bioHeaders-Specification/blob/main/docs/FHGM.md">docs/FHGM.md</a>
-  in the shared specification repository; this page summarizes it and nothing
-  here is a release statement.</p>
+<div class="spec-notice" role="note" data-fhgm-release="v0.8.0" data-fhgm-contract-version="0.1">
+  <p><strong>FHGM native model contract 0.1 is published in shared v0.8.0.</strong>
+  This is a model-record contract, separate from the FHGFF3 file header.
+  This overview presents <strong>no generated header field inventory</strong>
+  and adds no FHGM header type or schema selector.</p>
 </div>
 
-FHGM (FAIR Header Gene Model) is the working name for file-bound metadata that
-describes a **gene-model contribution** — a new or revised model — with enough
-information to identify its reference assembly, contributors, evidence, methods
-and publication context, so that the model stays interpretable when its file is
-downloaded apart from the article or repository that announced it. The
-motivating use case is the
-[microPublication Biology Gene Models collection](https://www.micropublication.org/journals/biology/collections/genemodels/),
-and the proposal and its requirements are recorded in
-[#204](https://github.com/FAIR-bioHeaders/FAIR-bioHeaders-Specification/issues/204).
-Its candidate scope items — model identity and scope, reference coordinates,
-new-versus-revision semantics, evidence and methods, credit and publication,
-packaging and integrity — are *concepts under review, not adopted field names*.
+The [actual v0.8.0 release](https://github.com/FAIR-bioHeaders/FAIR-bioHeaders-Specification/releases/tag/v0.8.0)
+was published on 2026-11-20 with version DOI
+[10.5281/zenodo.24385999](https://doi.org/10.5281/zenodo.24385999).
+The native contract bytes are available at the immutable
+[raw-tag schema](https://raw.githubusercontent.com/FAIR-bioHeaders/FAIR-bioHeaders-Specification/v0.8.0/model-contracts/fhgm/0.1/fhgm-model.schema.json).
 
-## The FHGFF3 file header versus FHGM model records
+<p class="release-source">Release commit:
+<a href="https://github.com/FAIR-bioHeaders/FAIR-bioHeaders-Specification/tree/72cb46b98160ecc7a7f20ef579a6879d5030c40b">72cb46b98160ecc7a7f20ef579a6879d5030c40b</a>.
+The logical native resource identity is
+<code>https://w3id.org/fair-bioheaders/model-contracts/fhgm/0.1</code>.
+Alias registration is pending; this identifier is not presented as a live
+resolving link. Use the raw-tag resource for the published bytes.</p>
 
-FHGFF3 and FHGM describe different things and are not alternatives to each
-other:
+## Model records inside an annotation file
 
-- **FHGFF3 describes the annotation file.** The FHGFF3 header is the file-level
-  `#~` block defined by the released contract (currently `schemaVersion` `"1.2"`,
-  `fhgff3.json`; see the [FHGFF3 schema reference](/specifications/fhgff3/)) —
-  covering the whole GFF3 file: its identity, taxon, genome link and
-  exact-byte checksum.
-- **FHGM would describe individual gene-model records.** A model record
-  characterizes one contributed model *inside* an annotation. A file can carry
-  several such records, and each experimental record points to a GFF3 feature
-  `ID`; native GFF3 `ID`/`Parent` relationships supply transcript and exon
-  structure. Record-level fields and rules do not exist yet as a contract.
+FHGM (FAIR Header Gene Model) describes individual **gene-model contributions**
+inside an FHGFF3 annotation. FHGFF3 and FHGM are not alternatives to each other:
 
-Whether FHGM ends up as a subtype, a separately versioned overlay selected at
-validation time, or a sibling contract is one of the open decisions in
-[#204](https://github.com/FAIR-bioHeaders/FAIR-bioHeaders-Specification/issues/204).
+- **FHGFF3 describes the annotation file.** Its released header identifies the
+  whole file, taxon, resource version and genome link. The file checksum covers
+  exact bytes, including model metadata and embedded FASTA.
+- **FHGM describes a contributed model.** Native records are carried under
+  <code>x-fhgm-models</code> in that header. The initial scope targets a root
+  gene / SO:0000704 feature, including gene-level noncoding models. GFF3 ID and
+  Parent relationships carry feature structure.
 
-## How the current pilot is built
+Select the native model contract **outside the record**. It adds no in-record
+schema field, no FHGM header schemaVersion, no header registry row in
+schemas/versions.json and no fifth choice in the browser header form.
+The enclosing file continues to cite its supported FHGFF3 contract.
+Use the separate [FHGM model builder](/fhgm-builder/) to prepare a record and
+readable table. It checks record structure; the enclosing file and model-level
+relationships still require their separate checks.
 
-The pilot lives in the FHGM development repository,
-[FHGM-Specification](https://github.com/FAIR-bioHeaders/FHGM-Specification),
-and uses the FHGFF3 1.1 extension-field rule
-([FORMAT.md R15](https://github.com/FAIR-bioHeaders/FAIR-bioHeaders-Specification/blob/main/docs/FORMAT.md))
-to carry the experimental records: the embedded model records sit under an
-`x-`-prefixed key (`x-fhgm-models` in the reviewed drafts) so the file remains
-a schema-valid FHGFF3 1.1 header. The file keeps its FHGFF3 `schema` URL and
-`schemaVersion`; the records add no coverage to any released contract.
+## Published package and runtime status
 
-Verified pilot artifacts (see the linked PRs for method detail):
+The [publication record](https://github.com/FAIR-bioHeaders/FAIR-bioHeaders-Specification/blob/v0.8.0/model-contracts/fhgm/0.1/publication.json)
+identifies the native schema, accepted source and complete 92-case suite.
+Compared with the accepted owning schema, publication adds a resource-level
+identifier and refreshes only the root title/description annotations.
+Validation keywords, semantic predicates, historical fixture bytes and vector
+IDs retain their reviewed meaning.
 
-- [FHGM-Specification PR #3](https://github.com/FAIR-bioHeaders/FHGM-Specification/pull/3)
-  built the *S6k* fixture: the GFF3 is reproduced from the attributed
-  CaltechDATA archive, its transcripts and peptides are verified against the
-  named reference assembly, and the headed file is tested against the released
-  FHGFF3 schema with an independent checksum recomputation.
-- [FHGM-Specification PR #4](https://github.com/FAIR-bioHeaders/FHGM-Specification/pull/4)
-  tested two embedded model records and a revision pointer: a synthetic
-  successor annotation carries two records, and the predecessor pointer
-  combines the prior annotation checksum with a model ID and version.
+The owning [FHGM-Specification](https://github.com/FAIR-bioHeaders/FHGM-Specification)
+source at
+[d9d131a](https://github.com/FAIR-bioHeaders/FHGM-Specification/tree/d9d131a02b042023f4784d842a874232fc891069/development)
+and its [published mirror](https://github.com/FAIR-bioHeaders/FAIR-bioHeaders-Specification/tree/v0.8.0/drafts/fhgm/upstream/development)
+preserve development history. Frozen source prose that says “candidate” or
+“unpublished” is historical; actual publication is evidenced by the release
+and publication record above. See the
+[shared publication guide](https://github.com/FAIR-bioHeaders/FAIR-bioHeaders-Specification/blob/v0.8.0/docs/FHGM-PUBLICATION.md)
+and the [historical overview](https://github.com/FAIR-bioHeaders/FAIR-bioHeaders-Specification/blob/v0.8.0/docs/FHGM.md).
 
-## What the pilot checks — and what it does not
+Published [fair-bioheaders 0.13.1](https://github.com/FAIR-bioHeaders/FAIR-bioHeaders-Tools/releases/tag/v0.13.1) includes the experimental FHGM model checker.
+Enable BIOHEADERS_EXPERIMENTAL_FHGM=1 to run it; the published native 0.1
+contract is selected outside records by default when that independent lane is
+enabled. BIOHEADERS_FHGM_CONTRACT=draft explicitly replays owning history;
+unknown selections do not fall back. This opt-in does not change normal FHT or
+FHGFF3 header selection. The published 0.12.0 wheel remains historical and has
+no FHGM runtime. See
+[the released runtime documentation](https://github.com/FAIR-bioHeaders/FAIR-bioHeaders-Tools/blob/v0.13.1/bioheaders/fhgm.py)
+and [Tools #155](https://github.com/FAIR-bioHeaders/FAIR-bioHeaders-Tools/issues/155).
+No FHGM JSON-LD form is claimed.
+{: .release-source}
 
-The pilot deliberately separates three kinds of outcome:
+## Distinct validation outcomes
 
-- **File integrity.** The FHGFF3 schema check validates the header structure
-  and genome link; the checksum covers the full file's exact bytes, including
-  every embedded model record. A stale or edited file fails integrity
-  regardless of what its records say.
-- **Model-level revision resolution.** The pilot showed that the released base
-  schema accepts the extension records *even when a revision pointer names an
-  unchanged neighbor model or a stale predecessor file* — those files still
-  pass schema and integrity checks. Resolving a pointer (prior annotation
-  checksum plus model ID plus version, same assembly) therefore requires a
-  separate model-level check, which the draft validator in the development
-  repository performs on top of the base schema.
-- **Curator acceptance.** A resolved pointer only identifies a predecessor
-  record: whether a revision is *accepted* is a curator decision with its own
-  evidence, which no header check establishes.
+A conforming report keeps these outcomes separate:
 
-This matches the boundary drawn in
-[#204](https://github.com/FAIR-bioHeaders/FAIR-bioHeaders-Specification/issues/204):
-evidence assertions, feature validity (gff3-validator), reference matching,
-file integrity and biological or curatorial acceptance are distinct checks.
-A valid header never establishes a correct model.
+- **Base header:** the cited FHGFF3 contract checks file-level metadata.
+- **File integrity and links:** checksums and exact parent-file identity do not
+  establish biological derivation.
+- **Model:** the selected native contract and semantic predicates check records
+  against trustworthy feature inventory and bounded predecessor history.
+  Missing capability or input is not-run with a reason, never a complete pass.
+  The published suite deliberately includes expected not-run outcomes.
+- **Features and biology:**
+  [gff3-validator](https://github.com/FAIR-bioHeaders/gff3-validator) reports
+  feature/graph/biology findings separately. Schema or model validation is not
+  proof of biological correctness.
+- **Curator acceptance:** a predecessor identity or valid model record does not
+  supply acceptance, endorsement or publication approval.
 
-## Why there is no field inventory here
-
-The other pages in this section carry field tables that are **generated** from
-byte-pinned schema bytes and drift-checked in CI, so the documentation cannot
-fall behind — or run ahead of — a contract. FHGM has no such pinned bytes to
-generate from. The draft overlay under
-[`development/model/`](https://github.com/FAIR-bioHeaders/FHGM-Specification/tree/main/development/model)
-in the development repository is review input for
-[#204](https://github.com/FAIR-bioHeaders/FAIR-bioHeaders-Specification/issues/204),
-not a proposed published contract, and rendering its shapes as a site field
-table would turn this page into a second schema authority. So this page links
-the authority instead of mirroring a proposal, and the page-level checks keep it
-that way: draft notice present, `docs/FHGM.md` linked, no generated field
-tables and no invented release alias.
-
-## Status and open questions
-
-- Contract ownership, required fields, serialization and model-level
-  validation: [#204](https://github.com/FAIR-bioHeaders/FAIR-bioHeaders-Specification/issues/204).
-- Pilot datasets: [#206](https://github.com/FAIR-bioHeaders/FAIR-bioHeaders-Specification/issues/206).
-- Family delivery: [#55](https://github.com/FAIR-bioHeaders/FAIR-bioHeaders-Specification/issues/55).
-- Development repository:
-  [FHGM-Specification](https://github.com/FAIR-bioHeaders/FHGM-Specification),
-  created 2026-11-05 as a fork of `FHGFF3`. Its `development/` tree holds the
-  active FHGM work (requirements plan, FHGFF3 comparison worksheet, draft
-  contract review record, pilot fixtures and draft overlay validator); the rest
-  is the inherited biodatamodels/gff-schema feature-model baseline, retained
-  with its original identity. CI in that repository verifies documentation and
-  the inherited FHGFF3 baseline; it does not validate FHGM, and the repository
-  makes no FHGM contract, schema version, release or toolkit support claim.
-  Do not read its files as published contracts.
-
-Explicitly deferred, and stated nowhere on this page as existing: normative
-FHGM field names, requiredness, types or cardinalities; any released schema
-version, `schemaVersion` value or fixed alias URL; any entry in
-`schemas/versions.json`; and any claim that the `fair-bioheaders` toolkit, the
-gff3-validator, the metadata builders or this site's table builder support
-FHGM. Family support, serialization choices and version dispatch are decided
-only after #204 resolves, through the normal review and release cycle.
-
-## Related guidance
-
-- [docs/FHGM.md](https://github.com/FAIR-bioHeaders/FAIR-bioHeaders-Specification/blob/main/docs/FHGM.md) —
-  the authoritative draft overview in the shared specification repository.
-- [FHGFF3 schema reference](/specifications/fhgff3/) — the released contract
-  that pilot files actually carry, including the R15 `x-` extension rule the
-  pilot uses.
-- [Header type specifications](/specifications/) and
-  [Using FH*](/guide/) — choosing a released header type.
-- [Resources & citation](/resources/) — which repository owns what, and why a
-  development repository is not a citation record.
-- Discussion of FHGM belongs in
-  [#204](https://github.com/FAIR-bioHeaders/FAIR-bioHeaders-Specification/issues/204)
-  or [FHGM-Specification](https://github.com/FAIR-bioHeaders/FHGM-Specification/issues),
-  not on this website.
+Transcript-only models, split/merge history and assembly migration remain
+deferred. The downstream
+[pilot rollout (#206)](https://github.com/FAIR-bioHeaders/FAIR-bioHeaders-Specification/issues/206)
+belongs to Project 12 and is not a Project 9 foundation requirement.
+The inherited biodatamodels/gff-schema snapshot is separate from this authored
+model; preserved history and notices do not grant reuse permission.
+[Shared #204](https://github.com/FAIR-bioHeaders/FAIR-bioHeaders-Specification/issues/204)
+records adoption/publication, while
+[family tracker #55](https://github.com/FAIR-bioHeaders/FAIR-bioHeaders-Specification/issues/55)
+records downstream dependencies. A new model editor is not a prerequisite for
+FHT website activation.

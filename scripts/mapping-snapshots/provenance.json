@@ -1,0 +1,138 @@
+{
+  "note": "Byte-exact copies of the FAIR-bioHeaders mapping surface, pinned to the authoritative specification commit for the /mappings/ generator; every re-pin records commit + sha256 + retrieval date. expectedMatrixTargets is the deliberate allow-list for the delivery matrix target set.",
+  "authority": "https://github.com/FAIR-bioHeaders/FAIR-bioHeaders-Specification",
+  "adoption": {
+    "issue": "https://github.com/FAIR-bioHeaders/FAIR-bioHeaders-Specification/issues/56",
+    "decisionPacket": "https://github.com/FAIR-bioHeaders/FAIR-bioHeaders-Specification/blob/f958516ab1d41f74f1976e6e599cccdd84707cc8/docs/mappings/v1-adoption-packet.md",
+    "profileVersion": "0.1.0-draft.1",
+    "upstreamStatus": "adopted",
+    "label": "withheld in the recorded adoption; the narrow runtime exporter shipped in the pinned toolkit version below; no new label grant recorded here",
+    "recorded": "2026-11-14"
+  },
+  "files": {
+    "assembly-dcmi.yml": {
+      "role": "root-field handling inventory",
+      "repository": "FAIR-bioHeaders/FAIR-bioHeaders-Specification",
+      "ref": "main",
+      "commit": "f958516ab1d41f74f1976e6e599cccdd84707cc8",
+      "path": "mappings/proposals/assembly-dcmi.yml",
+      "url": "https://github.com/FAIR-bioHeaders/FAIR-bioHeaders-Specification/blob/f958516ab1d41f74f1976e6e599cccdd84707cc8/mappings/proposals/assembly-dcmi.yml",
+      "fetchUrl": "https://raw.githubusercontent.com/FAIR-bioHeaders/FAIR-bioHeaders-Specification/f958516ab1d41f74f1976e6e599cccdd84707cc8/mappings/proposals/assembly-dcmi.yml",
+      "sha256": "27bab7676567226b939aab23a3e5c8f2ed23c98187e16944840e8d4c8249fc45",
+      "retrieved": "2026-11-29"
+    },
+    "profile-status.yml": {
+      "role": "per-target and per-header-type delivery matrix",
+      "repository": "FAIR-bioHeaders/FAIR-bioHeaders-Specification",
+      "ref": "main",
+      "commit": "f958516ab1d41f74f1976e6e599cccdd84707cc8",
+      "path": "mappings/proposals/profile-status.yml",
+      "url": "https://github.com/FAIR-bioHeaders/FAIR-bioHeaders-Specification/blob/f958516ab1d41f74f1976e6e599cccdd84707cc8/mappings/proposals/profile-status.yml",
+      "fetchUrl": "https://raw.githubusercontent.com/FAIR-bioHeaders/FAIR-bioHeaders-Specification/f958516ab1d41f74f1976e6e599cccdd84707cc8/mappings/proposals/profile-status.yml",
+      "sha256": "ad07a80aa60e1f768e22d0b56b34a984e2ecc341c041950b2aa9bb0b0c32d3d1",
+      "retrieved": "2026-11-29"
+    },
+    "assembly-export-context.schema.json": {
+      "role": "supplemental export-context contract (proposed)",
+      "repository": "FAIR-bioHeaders/FAIR-bioHeaders-Specification",
+      "ref": "main",
+      "commit": "f958516ab1d41f74f1976e6e599cccdd84707cc8",
+      "path": "mappings/proposals/assembly-export-context.schema.json",
+      "url": "https://github.com/FAIR-bioHeaders/FAIR-bioHeaders-Specification/blob/f958516ab1d41f74f1976e6e599cccdd84707cc8/mappings/proposals/assembly-export-context.schema.json",
+      "fetchUrl": "https://raw.githubusercontent.com/FAIR-bioHeaders/FAIR-bioHeaders-Specification/f958516ab1d41f74f1976e6e599cccdd84707cc8/mappings/proposals/assembly-export-context.schema.json",
+      "sha256": "47b963a2df24d559de9592f49337589c7b4164e4e09b0982443785998e66f35d",
+      "retrieved": "2026-11-29"
+    },
+    "source.json": {
+      "role": "worked example: FHR source record",
+      "repository": "FAIR-bioHeaders/FAIR-bioHeaders-Specification",
+      "ref": "main",
+      "commit": "f958516ab1d41f74f1976e6e599cccdd84707cc8",
+      "path": "tests/fixtures/mapping-proposal/source.json",
+      "url": "https://github.com/FAIR-bioHeaders/FAIR-bioHeaders-Specification/blob/f958516ab1d41f74f1976e6e599cccdd84707cc8/tests/fixtures/mapping-proposal/source.json",
+      "fetchUrl": "https://raw.githubusercontent.com/FAIR-bioHeaders/FAIR-bioHeaders-Specification/f958516ab1d41f74f1976e6e599cccdd84707cc8/tests/fixtures/mapping-proposal/source.json",
+      "sha256": "78f75c880d69be4797509457b658068eb8cb46ab817986d8e2f442b96f07f0d6",
+      "retrieved": "2026-11-29"
+    },
+    "context.json": {
+      "role": "worked example: supplemental export context",
+      "repository": "FAIR-bioHeaders/FAIR-bioHeaders-Specification",
+      "ref": "main",
+      "commit": "f958516ab1d41f74f1976e6e599cccdd84707cc8",
+      "path": "tests/fixtures/mapping-proposal/context.json",
+      "url": "https://github.com/FAIR-bioHeaders/FAIR-bioHeaders-Specification/blob/f958516ab1d41f74f1976e6e599cccdd84707cc8/tests/fixtures/mapping-proposal/context.json",
+      "fetchUrl": "https://raw.githubusercontent.com/FAIR-bioHeaders/FAIR-bioHeaders-Specification/f958516ab1d41f74f1976e6e599cccdd84707cc8/tests/fixtures/mapping-proposal/context.json",
+      "sha256": "f78102e9b41c76855e034769819b0a1272f1b20014d9f4dcb611925dc9163c6f",
+      "retrieved": "2026-11-29"
+    },
+    "qualified-dc.ttl": {
+      "role": "worked example: manually curated qualified-DC graph (not exporter output)",
+      "repository": "FAIR-bioHeaders/FAIR-bioHeaders-Specification",
+      "ref": "main",
+      "commit": "f958516ab1d41f74f1976e6e599cccdd84707cc8",
+      "path": "tests/fixtures/mapping-proposal/qualified-dc.ttl",
+      "url": "https://github.com/FAIR-bioHeaders/FAIR-bioHeaders-Specification/blob/f958516ab1d41f74f1976e6e599cccdd84707cc8/tests/fixtures/mapping-proposal/qualified-dc.ttl",
+      "fetchUrl": "https://raw.githubusercontent.com/FAIR-bioHeaders/FAIR-bioHeaders-Specification/f958516ab1d41f74f1976e6e599cccdd84707cc8/tests/fixtures/mapping-proposal/qualified-dc.ttl",
+      "sha256": "d8f664f2e43f02fd237b0228174d6ebea3c126ba734cd7faa545e682027eb5db",
+      "retrieved": "2026-11-29"
+    },
+    "report.json": {
+      "role": "worked example: omissions, limitations and conflict policy",
+      "repository": "FAIR-bioHeaders/FAIR-bioHeaders-Specification",
+      "ref": "main",
+      "commit": "f958516ab1d41f74f1976e6e599cccdd84707cc8",
+      "path": "tests/fixtures/mapping-proposal/report.json",
+      "url": "https://github.com/FAIR-bioHeaders/FAIR-bioHeaders-Specification/blob/f958516ab1d41f74f1976e6e599cccdd84707cc8/tests/fixtures/mapping-proposal/report.json",
+      "fetchUrl": "https://raw.githubusercontent.com/FAIR-bioHeaders/FAIR-bioHeaders-Specification/f958516ab1d41f74f1976e6e599cccdd84707cc8/tests/fixtures/mapping-proposal/report.json",
+      "sha256": "096ad6642e81e0d9b4c9339bf3381b8efa57f8a2280a77bb13745fc62461132e",
+      "retrieved": "2026-11-29"
+    },
+    "npp-fhr-publication.yml": {
+      "role": "NPP/Janeway FHR publication slice (taxon/date/unit-corrected mapping profile)",
+      "commit": "f958516ab1d41f74f1976e6e599cccdd84707cc8",
+      "url": "https://github.com/FAIR-bioHeaders/FAIR-bioHeaders-Specification/blob/f958516ab1d41f74f1976e6e599cccdd84707cc8/mappings/proposals/npp-fhr-publication.yml",
+      "fetchUrl": "https://raw.githubusercontent.com/FAIR-bioHeaders/FAIR-bioHeaders-Specification/f958516ab1d41f74f1976e6e599cccdd84707cc8/mappings/proposals/npp-fhr-publication.yml",
+      "sha256": "6c53e6ccf8b39fb2c3cecb259f7af69fe69e9b6b1db7b81dcf5c082c80249774",
+      "retrieved": "2026-11-29",
+      "declared_profile_version": "0.1.1",
+      "declared_status": "adoption-pending",
+      "declared_official": false,
+      "declared_adoption_decision": null
+    },
+    "npp-fhr-publication.context.schema.json": {
+      "role": "context contract for the NPP publication slice projection inputs",
+      "commit": "f958516ab1d41f74f1976e6e599cccdd84707cc8",
+      "url": "https://github.com/FAIR-bioHeaders/FAIR-bioHeaders-Specification/blob/f958516ab1d41f74f1976e6e599cccdd84707cc8/mappings/proposals/npp-fhr-publication.context.schema.json",
+      "fetchUrl": "https://raw.githubusercontent.com/FAIR-bioHeaders/FAIR-bioHeaders-Specification/f958516ab1d41f74f1976e6e599cccdd84707cc8/mappings/proposals/npp-fhr-publication.context.schema.json",
+      "sha256": "401360c1a8ed34b29ad3fd7f04611986a546679acc8df7fcd12e5e3d396fa467",
+      "retrieved": "2026-11-29"
+    }
+  },
+  "references": {
+    "dcmi": "https://www.dublincore.org/specifications/dublin-core/dcmi-terms/2020-01-20/",
+    "specificationReadme": "https://github.com/FAIR-bioHeaders/FAIR-bioHeaders-Specification/blob/f958516ab1d41f74f1976e6e599cccdd84707cc8/docs/mappings/README.md",
+    "canonicalJsonldDcmiTable": "https://github.com/FAIR-bioHeaders/FAIR-bioHeaders-Specification/blob/main/mappings/fhr-jsonld-dcmi.yml",
+    "schemaOrgExport": "https://github.com/FAIR-bioHeaders/FAIR-bioHeaders-Specification/blob/main/docs/SCHEMAORG-EXPORT.md",
+    "mlixsProjection": "https://github.com/FAIR-bioHeaders/FAIR-bioHeaders-Specification/blob/main/docs/MAPPINGS.md"
+  },
+  "runtimeExporter": {
+    "status": "shipped",
+    "toolkitVersion": "0.13.1",
+    "toolkitCommit": "531d98ea742277b1ec391c646f2d32d94f520b56",
+    "wheelSha256": "9f600347711ee771c8bc8f8e545438c255685736206b1342413b16076da20a45",
+    "documentation": "https://github.com/FAIR-bioHeaders/FAIR-bioHeaders-Tools/blob/v0.13.1/README.md#qualified-dcmi-assembly-export",
+    "command": "bioheaders export-dcmi source context output",
+    "sourceScope": "complete FHR v0.4.0 / schemaVersion2.0",
+    "profileVersion": "0.1.0-draft.1",
+    "actualInstalledRepeatBytesEqual": true
+  },
+  "expectedMatrixTargets": [
+    "dcmi-qualified",
+    "datacite",
+    "crossref",
+    "ark",
+    "bibtex",
+    "biblatex",
+    "npp-jats-html-doi"
+  ]
+}

@@ -116,3 +116,10 @@ See [Tools and language guides](/tools/) for Python installation and separate
 native R, Node.js and Julia source-build workflows, plus the archived Java
 reference guide. Their supported contracts and verification layers are
 independent of the browser tools.
+
+## Journal integration
+
+See [Janeway plugin for FH* metadata](/janeway-plugin/) for the planning and
+readiness status of the Janeway integration, accepted product direction, and
+official upstream submission boundaries. No installable Janeway plugin release
+or upstream listing is claimed on that page.

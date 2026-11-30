@@ -1,4 +1,6 @@
 <script src="{{ base_path }}/assets/js/main.min.js"></script>
+{% comment %}Dimensions badge loader: cite_key covers single-publication pages; explicit URLs cover pages that include the reference via reference.html.{% endcomment %}
+{% if page.cite_key == 'Wright2024' or page.url == '/publications/' or page.url == '/resources/' %}<script async src="https://badge.dimensions.ai/static/ai/badge.js" charset="utf-8"></script>{% endif %}
 
 {% include analytics.html %}
 {% include /comments-providers/scripts.html %}

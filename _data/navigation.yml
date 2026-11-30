@@ -46,6 +46,8 @@ main:
         url: /fhgm-builder/
   - title: "Resources & citation"
     url: /resources/
+  - title: "Support"
+    url: /support/
   - title: "GitHub"
     url: https://github.com/FAIR-bioHeaders
   - title: "Zenodo community"

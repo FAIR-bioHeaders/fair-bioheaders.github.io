@@ -30,6 +30,14 @@ def matrix():
     return tools.read_yaml((PINS / tools.MATRIX).read_text(encoding='utf-8'), tools.MATRIX)
 
 
+def provenance():
+    return json.loads((PINS / 'provenance.json').read_text(encoding='utf-8'))
+
+
+def npp_text():
+    return (PINS / tools.NPP_PROFILE).read_text(encoding='utf-8')
+
+
 class PinnedBytes(unittest.TestCase):
     def test_every_pin_matches_its_recorded_digest(self):
         provenance = tools.load_provenance()
@@ -71,7 +79,11 @@ class YamlSubset(unittest.TestCase):
         targets = matrix()['targets']
         self.assertIn('dcmi-qualified', targets)
         self.assertTrue(targets['dcmi-qualified']['reference'].startswith('https://'))
-        self.assertTrue(matrix()['header_types']['FHT']['blocking_issues'][0].startswith('https://'))
+        # nested URL sequences: the pinned inventory's qualified-term lists
+        # (the old matrix blocking_issues list became prose when FHT was
+        # deferred upstream; the reader coverage moves with the shape)
+        terms = inventory()['entries'][0]['terms']
+        self.assertTrue(terms[0].startswith('http'))
 
     def test_quoted_scalar_keeps_its_literal_value(self):
         self.assertEqual(inventory()['source_schema_version'], '2.0')
@@ -84,21 +96,21 @@ class YamlSubset(unittest.TestCase):
 class SemanticGuards(unittest.TestCase):
     def test_clean_pins_validate(self):
         errors = []
-        tools.validate(inventory(), matrix(), errors)
+        tools.validate(inventory(), matrix(), errors, provenance(), npp_text())
         self.assertEqual(errors, [])
 
     def test_a_new_disposition_is_rejected(self):
         data = inventory()
         data['entries'][0]['kind'] = 'exact'
         errors = []
-        tools.validate(data, matrix(), errors)
+        tools.validate(data, matrix(), errors, provenance(), npp_text())
         self.assertTrue(any('unknown here' in error or 'unknown' in error for error in errors), errors)
 
     def test_an_invented_target_row_is_rejected(self):
         data = matrix()
         data['targets']['datacite']['status'] = 'shipped'
         errors = []
-        tools.validate(inventory(), data, errors)
+        tools.validate(inventory(), data, errors, provenance(), npp_text())
         self.assertTrue(any('datacite' in error for error in errors), errors)
 
     def test_conditional_without_a_term_is_rejected(self):
@@ -106,7 +118,7 @@ class SemanticGuards(unittest.TestCase):
         conditional = next(item for item in data['entries'] if item['kind'] == 'conditional')
         conditional['terms'] = []
         errors = []
-        tools.validate(data, matrix(), errors)
+        tools.validate(data, matrix(), errors, provenance(), npp_text())
         self.assertTrue(any('conditional but names no target term' in error for error in errors), errors)
 
     def test_a_repinned_source_schema_rejects_the_page_instead_of_rerendering(self):
@@ -189,6 +201,131 @@ class ProvenanceRecord(unittest.TestCase):
         self.assertIn('withheld', provenance['adoption']['label'])
         self.assertEqual(provenance['adoption']['profileVersion'], inventory()['profile_version'])
         self.assertEqual(provenance['adoption']['upstreamStatus'], inventory()['status'])
+
+
+
+
+class TargetSetAndNppGuards(unittest.TestCase):
+    """Issue #84: provenance-declared expected targets and NPP acceptance
+    provenance — the six-target hardcode is gone, the strictness is not."""
+
+    def test_npp_row_present_and_honest_in_the_fragment(self):
+        fragment, errors = tools.build()
+        self.assertEqual(errors, [])
+        self.assertIn('npp-jats-html-doi', fragment)
+        self.assertIn('0.1.1', fragment)
+        self.assertIn('awaiting its own dated artifact-specific acceptance', fragment)
+        self.assertIn('HISTORICAL, that version only', fragment)
+        self.assertIn('Q3b) remains <strong>open</strong>', fragment)
+        # the null decision is rendered as null, never as href="null"
+        self.assertNotIn('<a href="null"', fragment)
+
+    def test_target_added_beyond_the_declaration_is_rejected(self):
+        data = matrix()
+        data['targets']['schema-org'] = dict(data['targets']['bibtex'])
+        errors = []
+        tools.validate(inventory(), data, errors, provenance(), npp_text())
+        self.assertTrue(any('schema-org' in e and 'unexpected' in e for e in errors), errors)
+
+    def test_target_removed_from_the_matrix_is_rejected(self):
+        data = matrix()
+        del data['targets'][tools.NPP_TARGET]
+        errors = []
+        tools.validate(inventory(), data, errors, provenance(), npp_text())
+        self.assertTrue(any('drifts from the provenance-declared' in e for e in errors), errors)
+
+    def test_provenance_declaration_missing_is_rejected(self):
+        prov = provenance()
+        del prov['expectedMatrixTargets']
+        errors = []
+        tools.validate(inventory(), matrix(), errors, prov, npp_text())
+        self.assertTrue(any('expectedMatrixTargets is missing' in e for e in errors), errors)
+
+    def test_adoption_pending_row_must_carry_its_provenance(self):
+        for key in ('adoption_decision', 'version_direction', 'historical_acceptance'):
+            data = matrix()
+            del data['targets'][tools.NPP_TARGET][key]
+            errors = []
+            tools.validate(inventory(), data, errors, provenance(), npp_text())
+            self.assertTrue(any(NPP_MSG in e for e in errors), (key, errors))
+    test_adoption_pending_row_must_carry_its_provenance.__test__ = True
+
+    def test_npp_declared_metadata_must_match_the_pinned_bytes(self):
+        for tamper in ({'declared_profile_version': '0.1.0-draft.3'},
+                       {'declared_status': 'adopted'},
+                       {'declared_official': True},
+                       {'declared_adoption_decision': 'https://example.invalid/claim'}):
+            prov = provenance()
+            prov['files'][tools.NPP_PROFILE].update(tamper)
+            errors = []
+            tools.validate(inventory(), matrix(), errors, prov, npp_text())
+            self.assertTrue(any('pinned bytes' in e for e in errors), (tamper, errors))
+
+    def test_deleting_a_declaration_cannot_delete_the_tripwire(self):
+        for key in ('declared_profile_version', 'declared_status', 'declared_official',
+                    'declared_adoption_decision'):
+            prov = provenance()
+            del prov['files'][tools.NPP_PROFILE][key]
+            errors = []
+            tools.validate(inventory(), matrix(), errors, prov, npp_text())
+            self.assertTrue(any(f'lacks {key}' in e for e in errors), (key, errors))
+
+    def test_fabricated_matrix_acceptance_must_not_render_as_recorded(self):
+        # negative mismatches: every acceptance field rendered from the matrix
+        # must equal the pinned authoritative profile
+        for key, forged in (('adoption_decision', 'https://example.invalid/fabricated-acceptance'),
+                            ('version_direction', 'https://example.invalid/wrong-direction'),
+                            ('historical_acceptance', 'https://example.invalid/wrong-history')):
+            data = matrix()
+            data['targets'][tools.NPP_TARGET][key] = forged
+            errors = []
+            tools.validate(inventory(), data, errors, provenance(), npp_text())
+            self.assertTrue(any(f'{key} renders' in e and forged in e for e in errors), (key, errors))
+
+    def test_null_decision_may_not_be_forged_into_a_recorded_link_either(self):
+        # the reverse direction: profile says null, matrix would claim null is a
+        # URL decision only if mismatched — a genuine null on both sides passes
+        # (the clean pins ARE this control; here the matrix omits the key while
+        # the profile keeps null, which is a missing-field failure, not a null)
+        data = matrix()
+        del data['targets'][tools.NPP_TARGET]['adoption_decision']
+        errors = []
+        tools.validate(inventory(), data, errors, provenance(), npp_text())
+        self.assertTrue(any('lacks adoption_decision' in e for e in errors), errors)
+
+    def test_profile_must_carry_every_rendered_acceptance_field(self):
+        # a missing profile field is never an implied null: strip the
+        # version_direction line from the pinned profile header and demand the
+        # refusal
+        text = '\n'.join(line for line in npp_text().splitlines()
+                      if not line.startswith('version_direction:'))
+        errors = []
+        tools.validate(inventory(), matrix(), errors, provenance(), text)
+        self.assertTrue(any('profile bytes lack version_direction' in e for e in errors), errors)
+
+    def test_clean_pins_are_the_null_normalization_control(self):
+        # matrix spells the decision as plain 'null', profile as a real null:
+        # normalized equality must hold and produce no acceptance error
+        errors = []
+        tools.validate(inventory(), matrix(), errors, provenance(), npp_text())
+        self.assertFalse([e for e in errors if 'adoption_decision' in e
+                          or 'version_direction' in e or 'historical_acceptance' in e], errors)
+
+    def test_matrix_row_and_profile_version_may_not_disagree(self):
+        data = matrix()
+        data['targets'][tools.NPP_TARGET]['candidate_version'] = '0.1.0-draft.3'
+        errors = []
+        tools.validate(inventory(), data, errors, provenance(), npp_text())
+        self.assertTrue(any('disagrees with the' in e for e in errors), errors)
+
+    def test_wrapped_quoted_scalars_lose_their_yaml_quotes(self):
+        row = matrix()['targets'][tools.NPP_TARGET]
+        self.assertFalse(row['remaining'].startswith("'"), row['remaining'][:30])
+        self.assertFalse(row['remaining'].endswith("'"))
+        # single-line quoted scalars still read correctly (regression)
+        self.assertEqual(matrix()['header_types']['FHR']['released_schema_version'], '2.0')
+
+NPP_MSG = 'lacks'
 
 
 if __name__ == '__main__':

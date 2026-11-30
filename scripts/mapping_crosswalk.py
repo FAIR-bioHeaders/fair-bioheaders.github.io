@@ -44,15 +44,22 @@ FRAGMENT = OUTPUT_DIR / 'v1-crosswalk.html'
 
 INVENTORY = 'assembly-dcmi.yml'
 MATRIX = 'profile-status.yml'
+NPP_PROFILE = 'npp-fhr-publication.yml'
+NPP_TARGET = 'npp-jats-html-doi'
 
 # The upstream disposition vocabulary, rendered in reader's words. `unsupported`
 # becomes "not projected": the inventory rules on the v1 descriptive surface and
 # never claims a field is unmappable (adoption packet, row 3).
 DISPOSITION = {'conditional': 'Conditional', 'unsupported': 'Not projected by mapping v1'}
 TARGET_STATUS = {'draft-fixture': 'Draft fixture: an inventory and one curated graph exist',
-                 'planned': 'Planned: no v1 surface exists'}
+                 'planned': 'Planned: no v1 surface exists',
+                 'adopted-foundation': 'Adopted foundation: correct-but-not-final, official label withheld',
+                 'deferred': 'Deferred to a separate follow-up: no v1 surface exists',
+                 'adoption-pending': 'Adoption pending: corrected bytes landed, awaiting their own dated acceptance'}
 TYPE_STATUS = {'draft-fixture': 'Covered by the v1 assembly inventory',
+               'adopted-foundation': 'Covered by the adopted v1 foundation',
                'not-yet-profiled': 'Not profiled',
+               'deferred': 'Deferred to its own follow-up',
                'blocked': 'Blocked on its contract'}
 
 # Unrecorded label/deposit/browser-converter claims remain forbidden even though
@@ -141,7 +148,11 @@ def read_yaml(text: str, source: str) -> dict:
             key, rest = match.group(1), (match.group(2) or '').strip()
             index += 1
             if rest:
-                result[key] = folded(scalar(rest), indent)
+                # fold first, then dequote: a single-quoted scalar may wrap
+                # across continuation lines, so its closing quote exists only
+                # after joining (scalar() alone keeps the apostrophes on
+                # wrapped values)
+                result[key] = scalar(folded(rest, indent))
                 continue
             if index >= len(lines):
                 raise ValueError(f'{source}:{number}: "{key}" has no value')
@@ -188,7 +199,28 @@ def read_yaml(text: str, source: str) -> dict:
 
 # ---------------------------------------------------------------------- validation
 
-def validate(inventory: dict, matrix: dict, errors: list) -> None:
+def header_scalars(text: str) -> dict:
+    """Top-level `key: scalar` lines of a pinned profile header, up to the
+    first nested block. Booleans/null follow YAML plain-scalar spelling."""
+    out = {}
+    for raw in text.splitlines():
+        if raw and not raw[0].isspace() and not raw.startswith('#'):
+            match = re.match(r'^([A-Za-z_][A-Za-z0-9_.-]*):(?:\s+(.*))?$', raw)
+            if not match:
+                break
+            key, value = match.group(1), (match.group(2) or '').strip()
+            if value.startswith('|') or value.startswith('>') or value == '':
+                break  # nested block starts: header scalars are done
+            stripped = re.sub(r'\s+#.*$', '', value) if not value.startswith(("'", '"')) else value
+            quote = re.match(r"^'(.*)'$", stripped)
+            if quote:
+                stripped = quote.group(1)
+            out[key] = {'true': True, 'false': False, 'null': None}.get(stripped, stripped)
+    return out
+
+
+def validate(inventory: dict, matrix: dict, errors: list, provenance: dict = None,
+               npp_text: str = '') -> None:
     for field in ('profile_version', 'status', 'source_schema', 'source_schema_version', 'resource_scope'):
         if not inventory.get(field):
             errors.append(f'{INVENTORY}: {field} is missing')
@@ -226,14 +258,76 @@ def validate(inventory: dict, matrix: dict, errors: list) -> None:
             if namespace and not term.startswith(namespace):
                 errors.append(f'{INVENTORY}: {entry.get("path")} targets {term}, outside the pinned namespace')
     targets = matrix.get('targets') or {}
-    if len(targets) != 6:
-        errors.append(f'{MATRIX}: {len(targets)} targets; the v1 matrix names six')
+    # The expected target set is declared in provenance.json (a deliberate,
+    # reviewed refresh artifact), not hardcoded: a future matrix that gains or
+    # loses a target FAILS --check until the allow-list is updated in its own
+    # reviewed commit, so adoption never silently changes this page.
+    expected = (provenance or {}).get('expectedMatrixTargets')
+    if expected is None:
+        errors.append('provenance.json: expectedMatrixTargets is missing')
+    elif set(expected) != set(targets):
+        missing, extra = sorted(set(expected) - set(targets)), sorted(set(targets) - set(expected))
+        detail = '; '.join(filter(None, [f'missing {missing}' if missing else '',
+                                         f'unexpected {extra}' if extra else '']))
+        errors.append(f'{MATRIX}: target set drifts from the provenance-declared expectation ({detail})')
     for name, row in targets.items():
         if row.get('status') not in TARGET_STATUS:
             errors.append(f'{MATRIX}: target {name} has status {row.get("status")!r}, unknown here')
-        for key in ('candidate_version', 'reference', 'remaining'):
-            if not row.get(key):
+        required = ['candidate_version', 'reference', 'remaining']
+        if row.get('status') == 'adoption-pending':
+            # an adoption-pending target must carry its own acceptance
+            # provenance: a (possibly null) decision, the version direction and
+            # the historical record it does NOT inherit
+            required += ['adoption_decision', 'version_direction', 'historical_acceptance']
+        for key in required:
+            if key not in row or (key not in ('adoption_decision',) and not row.get(key)):
                 errors.append(f'{MATRIX}: target {name} lacks {key}')
+    # the pinned NPP profile bytes must agree with their provenance declaration
+    npp_meta = ((provenance or {}).get('files') or {}).get(NPP_PROFILE)
+    if npp_meta and npp_text:
+        # Only the four document-header scalars are needed; the profile body
+        # uses list-item scalars spanning lines, outside the subset this
+        # generator's reader accepts, so no full parse is attempted here.
+        npp = header_scalars(npp_text)
+        for yaml_key, meta_key, label in (
+            ('profile_version', 'declared_profile_version', 'profile version'),
+            ('status', 'declared_status', 'status'),
+            ('official', 'declared_official', 'official flag'),
+            ('adoption_decision', 'declared_adoption_decision', 'adoption decision'),
+        ):
+            if meta_key not in npp_meta:
+                # deleting a declaration must not silently delete the tripwire
+                errors.append(f'{NPP_PROFILE}: provenance lacks {meta_key}; the declared {label} '
+                              'is required so the pinned bytes can be cross-checked')
+            elif npp.get(yaml_key) != npp_meta[meta_key]:
+                errors.append(f'{NPP_PROFILE}: {label} is {npp.get(yaml_key)!r} in the pinned bytes, '
+                              f'{npp_meta[meta_key]!r} declared in provenance')
+        npp_row = targets.get(NPP_TARGET) or {}
+        if npp and npp_row:
+            for yaml_key, row_key, label in (('profile_version', 'candidate_version', 'version'),
+                                             ('status', 'status', 'status')):
+                if str(npp.get(yaml_key)) != str(npp_row.get(row_key)):
+                    errors.append(f'{NPP_PROFILE}: {label} {npp.get(yaml_key)!r} disagrees with the '
+                                  f'pinned matrix row {npp_row.get(row_key)!r}')
+            # Every acceptance field this page RENDERS from the matrix row must
+            # equal the authoritative pinned profile. A matrix-only "decision"
+            # (fabricated, stale or pointer-changed) is a contradiction, not a
+            # display choice: it fails instead of rendering as recorded.
+            # YAML null normalizes across the two readers (plain 'null' vs
+            # None) but a MISSING profile field is never an implied null.
+            def normalized(value):
+                return None if value in (None, 'null', '') else value
+            for key in ('adoption_decision', 'version_direction', 'historical_acceptance'):
+                if key not in npp:
+                    errors.append(f'{NPP_PROFILE}: profile bytes lack {key}; a missing field is '
+                                  'not an implied null for the rendered provenance')
+                elif normalized(npp_row.get(key)) != normalized(npp.get(key)):
+                    errors.append(f'{MATRIX}: {NPP_TARGET}.{key} renders as '
+                                  f'{npp_row.get(key)!r} but the pinned profile says '
+                                  f'{npp.get(key)!r}')
+        elif targets.get(NPP_TARGET) and not npp:
+            errors.append(f'{NPP_PROFILE}: the matrix carries an {NPP_TARGET} row but no pinned '
+                          'profile bytes are available to cross-check them')
     types = matrix.get('header_types') or {}
     if len(types) != 4:
         errors.append(f'{MATRIX}: {len(types)} header types, expected FHR, FHP, FHGFF3 and FHT')
@@ -304,14 +398,37 @@ def render_context_table(inventory: dict) -> str:
                  rows, 'generated from the pinned inventory')
 
 
-def render_target_table(matrix: dict) -> str:
-    rows = [
-        f'<tr><th scope="row">{cell(name)}</th><td>{cell(TARGET_STATUS[row["status"]])}</td>'
-        f'<td>{cell(row.get("candidate_version"))}</td><td>{cell(row.get("remaining"))}</td></tr>'
-        for name, row in (matrix.get('targets') or {}).items()
-    ]
-    return table('Mapping targets in the v1 delivery matrix',
-                 ['Intended use', 'Status in the delivery matrix', 'Candidate version', 'What remains upstream'],
+def render_target_table(matrix: dict, provenance: dict) -> str:
+    rows = []
+    for name, row in (matrix.get('targets') or {}).items():
+        acceptance = ''
+        if row.get('status') == 'adoption-pending':
+            bits = []
+            decision = row.get('adoption_decision')
+            if decision in (None, 'null', ''):
+                bits.append('<code>adoption_decision</code> ' +
+                            code('null') + ' — awaiting its own dated artifact-specific acceptance')
+            else:
+                bits.append(f'<code>adoption_decision</code> <a href="{attr(decision)}">recorded</a>')
+            if row.get('version_direction'):
+                bits.append(f'<a href="{attr(row["version_direction"])}">maintainer version direction</a>')
+            if row.get('historical_acceptance'):
+                bits.append(f'<a href="{attr(row["historical_acceptance"])}">earlier-version acceptance'
+                            f' — HISTORICAL, that version only; not acceptance of these bytes</a>')
+            npp_meta = (provenance.get('files') or {}).get(NPP_PROFILE) or {}
+            if npp_meta.get('url'):
+                bits.append(f'profile bytes: <a href="{attr(npp_meta["url"])}">{code(NPP_PROFILE)}</a> '
+                            f'at the pinned commit')
+            acceptance = '; '.join(bits)
+        else:
+            acceptance = '&mdash;'
+        rows.append(
+            f'<tr><th scope="row">{cell(name)}</th><td>{cell(TARGET_STATUS[row["status"]])}</td>'
+            f'<td>{cell(row.get("candidate_version"))}</td><td>{cell(row.get("remaining"))}</td>'
+            f'<td>{acceptance}</td></tr>')
+    return table('Mapping targets in the delivery matrix',
+                 ['Intended use', 'Status in the delivery matrix', 'Candidate version',
+                  'What remains upstream', 'Acceptance provenance'],
                  rows, 'generated from the pinned delivery matrix')
 
 
@@ -427,14 +544,18 @@ def render(inventory: dict, matrix: dict, provenance: dict, errors: list,
         f'{code("scripts/check_mapping_context.py")} upstream.</p>',
         render_context_table(inventory),
         '</section>\n<section id="target-status">\n<h2>Status of each mapping target</h2>\n',
-        '<p>Only the qualified DCMI descriptive direction has any v1 surface. The rest are recorded as '
-        '<em>planned</em> upstream and are listed here precisely so a candidate version number is not read as '
-        'available support: those versions are review references, not claims that an adapter validates the '
-        'format, and no row below is deposit-ready.</p>',
-        render_target_table(matrix),
+        '<p>Statuses come from the pinned delivery matrix, verbatim in kind: an '
+        f'{code("adopted-foundation")} row is the adopted v1 descriptive surface, '
+        f'{code("deferred")} rows have no v1 surface at all, and an '
+        f'{code("adoption-pending")} row carries corrected bytes that await their own dated '
+        'maintainer acceptance. A candidate version number is never available support: versions here are '
+        'review references, and no row is deposit-ready. In particular the NPP/Janeway production-toolchain '
+        'verification (Q3b) remains <strong>open</strong>: nothing on this page claims production '
+        'compatibility.</p>',
+        render_target_table(matrix, provenance),
         '</section>\n<section id="type-status">\n<h2>Coverage by header type</h2>\n',
         '<p>Shared FH* terminology does not imply mapping parity. Only FHR has a v1 descriptive surface; the '
-        'other types wait for their own reviewed profiles, and FHT waits for a contract at all.</p>',
+        'other types wait for their own reviewed profiles — note that a type CONTRACT and its mapping are separate: FHT 1.0 is published (in v0.7.0) while its mapping remains deferred to its own follow-up.</p>',
         render_type_table(matrix),
         '</section>\n<section id="worked-example">\n<h2>One worked bundle, end to end</h2>\n',
         '<p>The v1 surface ships one curated example rather than a generated export: a schema-valid FHR source '
@@ -446,9 +567,14 @@ def render(inventory: dict, matrix: dict, provenance: dict, errors: list,
         '<p>Maintainers adopted this v1 surface as <strong>correct-but-not-final</strong> on '
         f'{cell(adoption["recorded"])} and <strong>withheld the "official" label until a deterministic '
         'exporter ships</strong>. That is the dated adoption record. Published fair-bioheaders '
-        f'{cell(runtime["toolkitVersion"])} now ships the narrow '
+        f'{cell(runtime["toolkitVersion"])} at the pinned commit {code(str(runtime.get("toolkitCommit",""))[:9])} '
+        'shipped the narrow '
         f'<a href="{attr(runtime["documentation"])}">export-dcmi CLI</a> for complete FHR v0.4.0 inputs. '
-        'Actual installed repeated runs produced identical preservation bundles. This page grants no new '
+        'That version statement is the evidence pinned at this review point, not a claim about later '
+        'releases: the Python toolkit has since relocated to Tools-Python and newer versions may exist — '
+        'the installed artifact for any specific release is verified separately, never inferred from this '
+        'page. Actual installed repeated runs at the pinned version produced identical preservation '
+        'bundles. This page grants no new '
         'official label or expanded profile: it remains reference material, and the worked graph remains '
         'a manually curated fixture rather than tool output. The pinned artifacts '
         f'still carry their own upstream label {code("status: " + str(inventory.get("status")))} and profile version '
@@ -479,8 +605,9 @@ def build() -> tuple:
             inventory = parsed
         else:
             matrix = parsed
+    npp_text = pinned(NPP_PROFILE, provenance, errors) if NPP_PROFILE in provenance['files'] else ''
     if inventory and matrix:
-        validate(inventory, matrix, errors)
+        validate(inventory, matrix, errors, provenance, npp_text)
     return render(inventory, matrix, provenance, errors), errors
 
 

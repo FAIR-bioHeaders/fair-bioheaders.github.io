@@ -24,10 +24,10 @@ that publication consequence.
 ## Inventory snapshot (2026-11-30)
 
 - Navigation/data: `_data/navigation.yml`, `_includes/`, `_layouts/`.
-- Pages: `_pages/about.md`, `guide.md`, `resources.md`, `publications.md`, `specifications.md` area, `metadata-viewer.md`, `table-builder.md`, support page.
+- Pages: `_pages/about.md`, `guide.md`, `resources.md`, `publications.md`, `specifications.md` area, `metadata-viewer.md`, `table-builder.md`, support page, and `language-libraries.md` (`/language-libraries/`, currently in nav/resources).
 - Docs (excluded from Jekyll build per `_config.yml`): `docs/` contains design/maintenance/schema-reference notes.
 - Checks/scripts: `scripts/` includes site/check/test utilities; package.json/playwright present.
-- Gaps/risks: no dedicated language-libraries hub page currently named `language-libraries.md`; resources/guide contain tooling references that will need Rust-core/wrapper split wording.
+- Gaps/risks: `language-libraries.md` already carries live public claims (e.g. Python "Published `fair-bioheaders` 0.13.1..." and R/JS/Julia install/source states) that future Rust-core/wrapper updates must govern carefully; resources/guide also contain tooling references needing split wording.
 
 ## Role/wording map
 

@@ -839,6 +839,17 @@ fair-bioheaders-metadata h3 { overflow-wrap: anywhere; }
   list-style: none;
 }
 .group-contents ul { columns: 2 16em; column-gap: 2em; }
+/* Long unbreakable inline-code tokens (40-char commit pins, URLs) must wrap
+   inside their content box instead of stretching the document: under Linux
+   font metrics an archived-Java source pin in an indented list item widened
+   the page by 2px at 320px viewports (PR #90 CI run 46321564280). This
+   mirrors the theme's existing anywhere-wrap treatment of narrow-surface
+   text; scrollable pre blocks are untouched. */
+p > code,
+a > code,
+li > code,
+figcaption > code,
+td > code { overflow-wrap: anywhere; }
 .schema-links { font-size: $type-size-6; overflow-wrap: anywhere; }
 .schema-links a { overflow-wrap: anywhere; }
 .release-source { overflow-wrap: anywhere; }

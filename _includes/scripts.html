@@ -1,4 +1,5 @@
 <script src="{{ base_path }}/assets/js/main.min.js"></script>
+{% if dimensions_badge_needed or page.cite_key == 'Wright2024' or page.url == '/publications/' %}<script async src="https://badge.dimensions.ai/static/ai/badge.js" charset="utf-8"></script>{% endif %}
 
 {% include analytics.html %}
 {% include /comments-providers/scripts.html %}

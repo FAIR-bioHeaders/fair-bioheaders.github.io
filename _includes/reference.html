@@ -100,6 +100,10 @@ are the single source of truth for the generated citation.
     {% if reference.doi %}<a itemprop="sameAs" href="{{ doi_url | escape }}">https://doi.org/{{ reference.doi | escape }}</a>
     {% elsif reference.repository %}<a itemprop="sameAs{% if reference.type == 'software' %} codeRepository{% endif %}" href="{{ reference.repository | escape }}">{{ reference.repository | escape }}</a>
     {% endif %}
+    {% if reference.doi == "10.1093/bib/bbae122" %}
+      {% assign dimensions_badge_needed = true %}
+      <span class="reference__dimensions"><span class="__dimensions_badge_embed__" data-doi="10.1093/bib/bbae122" data-legend="always" data-style="small_circle"><a href="https://badge.dimensions.ai/details/doi/10.1093/bib/bbae122" aria-label="View Dimensions citation data for {{ reference.title | escape }}">Dimensions</a></span></span>
+    {% endif %}
     {% if reference.note %}<span class="reference__note">{{ reference.note | escape }}</span>{% endif %}
     {% if reference.version_doi %}<a class="reference__version" href="https://doi.org/{{ reference.version_doi | escape }}">{{ reference.release | escape }} version DOI</a>{% endif %}
     <button type="button" class="cite-button" data-cite-key="{{ key | escape }}" aria-label="Cite: Show BibTeX citation for {{ reference.title | escape }}" aria-expanded="false" aria-controls="cite-panel-{{ key | escape }}">Cite</button>

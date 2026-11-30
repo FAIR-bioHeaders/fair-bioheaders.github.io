@@ -33,6 +33,8 @@ main:
         url: /tools/java/
       - title: "Julia"
         url: /tools/julia/
+      - title: "Janeway plugin"
+        url: /janeway-plugin/
     overflow: true
   - title: "Browser JavaScript examples"
     url: /metadata-viewer/

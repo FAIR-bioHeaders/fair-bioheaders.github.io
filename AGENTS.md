@@ -1,15 +1,53 @@
 # AGENTS.md
 
+## Agent review and merge policy (2026-11-20, superseded in part by AGENT-MERGE-POLICY.md)
+
+The 2026-11-20 human-only merge rule is superseded by the operative agent merge policy for current merge authority. The text below is retained as dated historical context and does not override current policy.
+
+[Authoritative Round 16 policy and plan](https://github.com/FAIR-bioHeaders/FAIR-bioHeaders-Specification/issues/211#issuecomment-7042896529) supersedes the former conditional agent-merge authorization.
+This rule applies to all repositories and operators, including FAIR-bioHeaders,
+external upstream repositories and personal forks.
+
+Agents may merge only under the default gates and explicit human overrides in docs/AGENT-MERGE-POLICY.md; platform protections remain. A human performs the merge. Agents must
+not enable auto-merge, enter a merge queue, use another agent/service as a merge
+proxy, or push directly to a default branch instead of merging a PR. Model
+review never grants an agent merge authority. Preserve platform protections;
+do not forge approval or work around repository permissions.
+
+Every PR receives independent review from another actual model. Prefer another
+model family, for example Qwen or Gemma reviewing Codex work, but a different
+family is a preference rather than a hard requirement. A second session of the
+same model is not another model. Record actual author/reviewer model identities
+and never invent review provenance.
+
+Agents continue monitoring CI and fixing failures and actionable review
+findings. Read overall and inline reviews, fix in new commits, reply with
+disposition/evidence, resolve handled findings and acknowledge clean reviews.
+Validate the current head after changes; hand the human exact head/base,
+review, CI, dependency and remaining-risk information. Missing, failed and
+NOT_RUN checks are not passes. Contract adoption, curator acceptance and
+publication keep their separate authority and gates.
+
+Port the current policy through live AGENTS and applicable existing LLM/llms,
+plugin/skill, contribution and workplan guidance. The six specification holders
+remain semantically in step, not byte-identical; preserve local sections.
+Immutable published/vendored historical instruction copies keep their bytes
+and provenance and are explicitly non-operative from current parent guidance.
+Their older text never authorizes an agent merge. Earlier rounds' authorized
+merges and dated receipts remain historical facts, not future permission.
+
 ## Current repository context
 
 This is the public Jekyll website and browser-tool implementation. Normative
 contracts and reviewed mappings live in FAIR-bioHeaders-Specification; type
-repositories own type development. Website issues #15/#21 track builder expansion,
-grouped with #29 (a mapping explainer blocked on specification #56) under tracker
-#39; #23 delivered the JavaScript guide (closed 2026-10-20) and the
-/metadata-viewer/ page doubles as it.
-The FHR-only prototype does not establish support for all types or current
-schemas. Add profile support through its linked contract/toolkit work, preserving
+repositories own type development. Historical website issues #15/#21 covered
+builder expansion, #29 the mapping
+explainer and #39 their coordination. The current reference and README record
+delivered coverage; copied issue descriptions are not current blockers. Issue
+#23 delivered the browser JavaScript lesson (closed 2026-10-20), which remains
+at /metadata-viewer/ separately from the Node.js library guide.
+The historical FHR-only prototype does not establish current support. Add profile
+support through its linked contract/toolkit work, preserving
 local-file privacy, typed metadata and separate parsed/valid/verified states.
 
 ## Schema additions and their own development cycle
@@ -98,9 +136,10 @@ npm ci --ignore-scripts          # install the committed npm lockfile
 npm run build:js                 # regenerate assets/js/main.min.js
 BUNDLE_FROZEN=true JEKYLL_ENV=production bundle exec jekyll build --strict_front_matter
 python3 scripts/check_site.py _site
+python3 -m pip install 'jsonschema[format]==4.26.0' # native model reference tests only
 python3 -m unittest discover -s scripts -p 'test_*.py'
 node --test scripts/test_cite.mjs
-npm run test:browser             # once: npx playwright install --with-deps chromium
+npm run test:browser             # once: npx playwright install --with-deps chromium firefox webkit
 ```
 
 After a deployment, `npm run test:deploy` smoke-checks the live homepage,
@@ -136,7 +175,7 @@ sitemap, robots policy, and feeds. Toolchain is pinned in `.ruby-version`
   The unused `onchange` watcher was removed with its vulnerable dependency tree;
   use `npm run build:js` for source changes. `theme.js` loads separately and does
   not appear in the bundle inputs.
-- **This is Jekyll 3.10 (GitHub Pages 232), not current Jekyll.** Liquid include
+- **This is Jekyll 3.10 (GitHub Pages 233), not current Jekyll.** Liquid include
   parameters cannot contain bracket lookups. This fails to parse:
   `{% include reference.html reference=site.data.references[page.cite_key] %}`.
   Assign to a variable first, then pass it:
@@ -153,6 +192,10 @@ sitemap, robots policy, and feeds. Toolchain is pinned in `.ruby-version`
   reads that microdata back into BibTeX. Do not add a separate `.bib` copy, and
   keep the Schema.org itemprop ↔ BibTeX field mapping in `_includes/reference.html`
   and `cite.js` in sync.
+- **Citation identity changes move together.** Keep `_data/references.yml`,
+  `scripts/check_site.py`, Node citation tests and resources browser expectations
+  coordinated. Verify registered titles against primary records; preserve citation
+  keys, version identifiers and historical receipts.
 - **Element IDs must be unique per page.** Each reference uses its citation key as
   an `id`; the checker rejects duplicate IDs. Do not render the same reference twice on one page (for example, in both
   a list and a citation block).
@@ -227,8 +270,11 @@ sitemap, robots policy, and feeds. Toolchain is pinned in `.ruby-version`
   `aria-controls` consistent, preserve author order/DOIs, and support clipboard
   failure. The Node parser tests do not prove browser interaction works.
 - Current automation covers production builds, deterministic JS, Python site
-  regressions, Node citation mapping, Chromium browser/accessibility/layout
-  checks, and weekly/manual external links.
+  regressions (including the in-repo builder export round trips added 2026-11-19
+  in `scripts/test_builder_roundtrip.py`), Node citation mapping,
+  Chromium/Firefox/WebKit browser and accessibility checks (matrix and engine
+  accommodations in `docs/maintenance.md` and
+  `scripts/browser/engine-helpers.mjs`), and weekly/manual external links.
   Inspect changed views in a browser at desktop and 320px, in both themes, using
   keyboard navigation and reduced-motion preferences. Check Cite/Copy after
   citation changes. Do not claim those checks ran unless actually performed.
@@ -297,24 +343,29 @@ axe/layout checks on all three pages in both themes and widths.
 
 ## Licensing policy
 
-**Software (new project-owned code from March 2025 onward):** MPL-2.0 — the family standard
-for new software contributions. David Molik left USDA in February 2025; contributions before
-that date carry public-domain / PDDL-era terms within the United States. The project's
-`LICENSE` file documents the provenance split between these eras. Do not normalize old
-notices to the new license, and do not "clean up" a historical PDDL/public-domain line.
+**Software (new project-owned code from March 2025 onward):** MPL-2.0 is the prospective
+family policy for new project-owned contributions. Dates alone do not establish the rights
+in existing material: for retained or historical material, determine status from file notices,
+version history and documented provenance, not from a contribution's date. Preserve historical
+USDA/public-domain or PDDL-era notices only where supported by documented provenance. This
+repository's `LICENSE` preserves prior MIT grants and third-party terms and asserts no USDA
+government-work status. Do not normalize old notices to the new license or "clean up" a
+historical PDDL/public-domain line.
 
 **Test datasets and generated databases:** ODbL-1.0 (Open Database License) for newly created
 project-owned database collections where the project has authority to grant database rights.
-Reference: <https://opendatacommons.org/licenses/odbl/>. This applies to conformance test
-fixtures, reference data compilations, schema snapshot archives and derived website asset
-collections where the project holds relevant rights.
+Reference: <https://opendatacommons.org/licenses/odbl/>. Apply this guidance prospectively
+to qualifying database collections, including test datasets and generated datasets.
+An individual fixture, schema, snapshot archive or website asset is not automatically
+a database, and its existing license does not change because it joins a collection.
 
 **Database rights versus content rights:** ODbL licenses the structure, curation and
 compilation of a database — not individual sequences, images, articles, books or other
 constituent works within it. Document the applicable terms for each source's constituent
-material separately. A project cannot grant ODbL-1.0 over third-party sequence data,
-NCBI-published records, INSDC minimum-specification texts, or any biological resource
-that was not authored by the project.
+material separately. A database license grants only rights the project controls;
+it does not grant new rights over third-party sequence data, NCBI-published records,
+INSDC minimum-specification texts or other independently licensed contents. Preserve
+their source permissions and any documented authorization rather than inferring rights.
 
 **Mixed fixtures:** Distinguish (1) newly authored metadata headers and database schema,
 (2) database compilation/organization structure, (3) original JavaScript/CSS/Sass code
@@ -322,8 +373,11 @@ that was not authored by the project.
 public domain GBFF features, CC BY-SA 3.0 honeycomb derivatives). Do not apply a blanket
 license to a mixed fixture that contradicts any component's terms.
 
-**Preserved material:** Retain historical USDA/public-domain notices, previously distributed
-license permissions, third-party terms and immutable fixture bytes. Copying, converting,
+**Preserved material:** Retain, where present, any documented USDA/public-domain notices,
+previously distributed license permissions, third-party terms and immutable fixture bytes.
+This repository asserts no USDA government-work status: do not import government-work claims
+or USDA public-domain notices from companion repositories, and preserve such notices only
+where this repository's own documented provenance supports them. Copying, converting,
 annotating, packaging or generating derivatives from third-party material does not establish
 ownership or authority to relicense it. Preserve released artifact bytes (conformance vectors,
 example data, schema snapshots) as-is. Do not rewrite historical releases or silently
@@ -331,14 +385,19 @@ relicense upstream material. Keep README badges, package metadata and citation m
 consistent.
 
 **Biological imagery:** Image credits live in `_data/image_credits.yml` with detailed provenance
-in `docs/design.md`. Honeycomb derivatives are CC BY-SA 3.0; egg/tortoise derivatives are
-CC BY-SA 2.0; pineapple is CC BY-SA 4.0 — these retain their independent image licenses and
-are not governed by the project code license.
+in `docs/design.md`; per-image license terms and versions (honeycomb, compound eye, insect eggs,
+tortoise shell and pineapple derivatives) are authoritative in `images/biology/LICENSE.txt`.
+These images retain their independent image licenses and are not governed by the project code
+license.
 
 **Uncertainty:** Where rights or ODbL applicability are uncertain, document the specific
 question for maintainer disposition — do not invent permissions, ownership or legal
 conclusions. Flag for review: derived data with unclear upstream authority, cross-jurisdictional
 public-domain equivalence, and newly generated datasets built from mixed-license sources.
+
+This guidance does not retroactively relicense existing artifacts or authorize edits to
+LICENSE files, package declarations, published contracts, snapshots or fixture bytes.
+Identify any proposed artifact-license change separately for maintainer disposition.
 
 ## FAIR BioHeaders table builder (issues #16/#15)
 
@@ -346,8 +405,7 @@ public-domain equivalence, and newly generated datasets built from mixed-license
 validation against the selected supported schema snapshot -> readable table +
 standalone HTML (with FHR and FHP microdata) + YAML metadata, with local downloads.
 Support released FHR, FHP and FHGFF3 contracts through the linked family builder
-issues and adopted contracts. FHT requires a released contract before support is
-enabled. Do not add uploads or persistence without explicit scope.
+issues and adopted contracts. FHT 1.0 support uses the released v0.7.0 contract, not the historical draft. Do not add uploads or persistence without explicit scope.
 
 - The established FHR raw-main compatibility URL is
   `https://raw.githubusercontent.com/FAIR-bioHeaders/FHR-Specification/main/fhr.json`.
@@ -406,7 +464,9 @@ and only the error reference should be removed when validation clears. Apply
 this to repeatable scalar controls as well as ordinary/nested inputs. Browser
 regressions check computed accessible descriptions and corrected-input cleanup.
 The converter round-trip in the PR validation notes is a local verification;
-CI currently checks microdata markup, not an installed-converter round-trip.
+CI since 2026-11-19 re-reads the builder exports in-repo and re-validates the
+reconstructions against the pinned snapshots
+(`scripts/test_builder_roundtrip.py`), but does not run an installed converter.
 
 ### FHR v0.4.0 builder support (issue #15, first slice)
 
@@ -419,7 +479,7 @@ v0.4.0 raw-tag URL is its supported alias.
 `168a60467e3651dfdfe9855747f38257d5889bfcce6ec8661d9a378762a362dd`.
 The existing validator covers the validation keywords used by this FHR snapshot;
 the family extension also implements the FHGFF3 conditional validation keywords.
-FHT remains deferred. Keep #15 open for its outstanding full delivery gates.
+At this earlier slice FHT was deferred; current coverage is recorded below.
 
 Schema selection sets the read-only schemaVersion from the cited release: string
 `"2.0"` for v0.4.0, string `"2.1"` for v0.6.0, or numeric `1` for the legacy
@@ -472,15 +532,17 @@ No released v0.6.0 record states a dotted dataset, so
 as such; the other six files there are unmodified released examples with digests in that
 directory's `README.md`. When updating this support, re-verify both against a reference
 JSON Schema implementation and against the released toolkit, and record the toolkit
-version and date — the round trip is a local procedure, not a CI step, until maintainers
-pin a toolkit version into the website workflow.
+version and date — the converter round trip is a local procedure, not a CI step, until maintainers
+pin a toolkit version into the website workflow; the in-repo export round-trip tripwire added
+2026-11-19 (`scripts/test_builder_roundtrip.py`, see `docs/maintenance.md`) automates this
+repository's own producer boundary only.
 
 FHR v0.6.0 is byte-identical to the v0.5.0 FHR contract, but that is a verified fact
 about two pins, not a licence to serve one for the other.
 
 ### Released family forms (issue #15)
 
-The header-type selector enables FHR, FHP and FHGFF3. Type-specific
+The header-type selector enables FHR, FHP, FHGFF3 and released FHT. Type-specific
 drafts are retained only in page memory. Switching clears previews/downloads;
 never leak a previous profile's output into the selected profile. FHP and
 FHGFF3 use string schemaVersion `"1.2"` at v0.6.0 (`"1.0"` at their frozen v0.4.0
@@ -511,9 +573,8 @@ Schema implementation when updating support. Avoid general JSON Schema claims.
 FHR HTML retains its established microdata binding. FHP HTML carries the typed
 FHP binding (FHP-Specification `docs/FHP-MICRODATA.md`): the raw-main FHP schema
 itemtype, never the FHR itemtype, with reader round trips checked against
-`bioheaders/fhp_microdata.py` in FAIR-bioHeaders-Tools. FHGFF3 HTML is a
-readable table with stable field paths, without microdata until its own binding
-slice lands; its separate YAML preserves the structured record. Do not emit one
+`bioheaders/fhp_microdata.py` in FAIR-bioHeaders-Tools. FHGFF3 HTML carries its own experimental H1–H8 typed binding and a readable
+table; its separate YAML retains extension fields excluded by M5. Do not emit one
 type's microdata for another header type. These exports are metadata documents
 and do not embed headers into sequence files.
 
@@ -540,40 +601,33 @@ behavior and page-loading scope rather than adding them to the bundle. Keep the
 schema-authority/version-selection section as the governing rule; repeated
 builder details describe its supported snapshots, not another schema policy.
 
-## Schema reference pages (issue #46)
+## Current schema reference and builder coverage
 
-`/specifications/` holds one overview plus four stable type pages (FHR, FHT, FHP,
-FHGFF3) and the FHGM draft overview. Their field tables are **generated**: `_includes/schema/<type>-reference.html`
-comes from the byte-pinned schemas in `scripts/schema-snapshots/` and is produced by
-`scripts/schema_fields.py`. Never hand-edit a generated fragment and never edit a
-pinned schema copy to make a check pass — refresh from the authority, update
-`provenance.json`, then regenerate. `python3 scripts/schema_fields.py --check` is the
-drift gate (CI runs it through the existing `test_*.py` discovery step, and
-`scripts/check_site.py` re-verifies the rendered pages); see
-[docs/schema-reference.md](docs/schema-reference.md) for the refresh procedure.
+The four header reference pages use generated inventories from byte-pinned schemas
+in `scripts/schema-snapshots/`. Never hand-edit generated fragments or pinned
+contracts. Run `python3 scripts/schema_fields.py --check`; see
+[the refresh procedure](docs/schema-reference.md).
 
-These pages document contracts, they do not change them: any field, requiredness,
-version or release claim comes from the authority, and a page must not imply support
-the site does not ship. Keep the distinction intact: released types cite their fixed
-`w3id` alias (v0.6.0: FHR `"2.1"` — re-published byte-identical from v0.5.0, FHP `"1.2"`,
-FHGFF3 `"1.2"` — 1.2 accepts dotted BUSCO dataset versions; `x-` extension fields under
-rule R15 came with v0.5.0); FHT is **draft** — no release, no alias, no DOI, no toolkit or
-builder support — and stays visibly marked as such in the nav, the page notice and the
-generated block. FHGM goes one step further: it is a *proposal* for model records inside
-FHGFF3 files with no contract at all, so `/specifications/fhgm/` carries **no generated
-field inventory** — nothing is pinned for FHGM, the page links the shared `docs/FHGM.md`
-as the authority, and `check_site.py`'s `fhgm_draft_errors` keeps it that way (draft
-notice and authority link present; no generated field tables, no provenance block and no
-`w3id` alias ever appear there). Do not place FHGM in any released-schema table or
-version selector, and never claim toolkit, validator or builder support for it.
-`/table-builder/` validates its pinned v0.6.0 snapshots by default (see
-“Current-release builder support” above), so the reference pages describe that
-coverage — including the rule M5 limit that extension fields never enter HTML
-microdata — and must not overstate it: FHGFF3 still emits no microdata, FHT and
-FHGM have no form, and an unpinned citation (v0.5.0, v0.4.1, v0.4.2) is reported
-as unsupported rather than validated against a newer snapshot.
-Adding a new indexable route here means updating the sitemap allow-lists in
-`scripts/check_site.py` and `scripts/check_deployed.py` and their tests in the same change.
+Current support is FHR 2.1, FHP 1.2 and FHGFF3 1.2 at shared v0.6.0, plus released
+FHT 1.0 at shared v0.7.0. All four have forms. FHGFF3 HTML uses its own experimental
+binding; FHT HTML uses the released typed binding. Extension fields stay out of
+microdata under M5. The published Python toolkit 0.13.1 reads the FHT exports.
+FHGM model 0.1 was published separately in shared v0.8.0. It is a native record
+contract inside FHGFF3, not a fifth header. The explicitly authorized /fhgm-builder/
+edits native records using assets/schema/fhgm-0.1.json, separately from header
+selection. Its exports are record JSON/YAML, a readable table without FHGM
+microdata, and an x-fhgm-models insertion snippet. It checks the pinned record
+structure only: no carrier, feature, predecessor, integrity or biology verdict.
+Keep its native pattern adapter and minProperties coverage in step with the
+actual schema, preserve bytes/provenance, and never auto-fetch entered URLs.
+No automatic support in native libraries follows.
+
+Earlier builder snapshot sections document their own frozen snapshots;
+statements that FHT is deferred or FHGFF3 lacks microdata describe those earlier
+slices and do not override this current coverage. The native FHGM logical w3id
+identifier is not a claim that its external alias registration is complete.
+Keep every frozen example, contract and provenance byte unchanged during cleanup.
+New indexable routes require both sitemap allowlists and their regression tests.
 
 ## Metadata viewer (issue #23)
 
@@ -605,6 +659,76 @@ the component script/CSS and public `json` property. Underflow checks must use
 original numeric tokens; expanded JSON Pointer budgets must be checked before
 allocating paths, not merely after JSON input size/depth checks.
 
+## Deposition and archival
+
+The authoritative federation-wide strategy is
+[`docs/DEPOSITION-STRATEGY.md`](https://github.com/FAIR-bioHeaders/FAIR-bioHeaders-Specification/blob/66b935c78c26778ef8c0115ee931e78733346872/docs/DEPOSITION-STRATEGY.md)
+in FAIR-bioHeaders-Specification. K-REx is first choice for white papers,
+technical reports and grey literature; CaltechDATA is the proposed primary
+destination for microPublication-linked genomic datasets; Zenodo archives
+versioned software/specification releases and standalone reusable datasets; books
+remain in the separate Fulcrum lane.
+
+For this repository: this site is continuous publication through GitHub Pages. Use version DOIs for reproducible releases; a whole-site snapshot is optional per milestone. Do not present planned deposits as published.
+
+Distinguish proposed destination, prepared draft, uploaded files, published record
+and accepted community membership. Preserve historical releases, permissions and
+third-party notices. MPL-2.0 applies to applicable software contributions; ODbL
+is project policy for appropriate newly generated project-owned
+datasets/databases, while individual fixtures, schemas and snapshots are not
+automatically databases. Neither software nor database policy automatically
+determines a report's prose license or relicenses third-party material. This
+guidance authorizes no deposit, DOI reservation/registration, publication or
+external account change. Track operational routing in FAIR-bioHeaders/FAIR-bioHeaders-Specification#311 and the Zenodo ledger
+in FAIR-bioHeaders/FAIR-bioHeaders-Specification#299.
+
+## Start here
+
+- Repository role and boundaries: see the federation repository context table below.
+- Authoritative context: [`docs/REPOSITORY-CONTEXT.md`](https://github.com/FAIR-bioHeaders/FAIR-bioHeaders-Specification/blob/eba27b722b68d9adf3aac27aa0aad9fe1907d086/docs/REPOSITORY-CONTEXT.md).
+- Agent merge policy and human overrides: [`docs/AGENT-MERGE-POLICY.md`](https://github.com/FAIR-bioHeaders/FAIR-bioHeaders-Specification/blob/eba27b722b68d9adf3aac27aa0aad9fe1907d086/docs/AGENT-MERGE-POLICY.md).
+- Project routing and completion: [`docs/PROJECT-ROUTING.md`](https://github.com/FAIR-bioHeaders/FAIR-bioHeaders-Specification/blob/eba27b722b68d9adf3aac27aa0aad9fe1907d086/docs/PROJECT-ROUTING.md).
+- Deposition strategy: [`docs/DEPOSITION-STRATEGY.md`](https://github.com/FAIR-bioHeaders/FAIR-bioHeaders-Specification/blob/66b935c78c26778ef8c0115ee931e78733346872/docs/DEPOSITION-STRATEGY.md).
+- Owning project/tracker: check the live board and latest operative tracker; do not hardcode progress.
+- Version and release authority: Specification owns shared contracts; repository releases are separate from contract versions.
+- Acceptance, preservation, publication and deployment are separate gates.
+
+Operational checks: verify remotes and default branches; inspect active ownership and open PRs; use isolated worktrees; missing local files do not prove remote absence; prefer content-addressed/API evidence after pushes; empty measurements and failed commands are not passes; merged, installed, released, archived and deployed are separate states; verify author/committer identity; preserve dirty, active, unknown-owner and unique-history work during cleanup; historical names may redirect, so verify before calling them deleted.
+
+` + "\n"
+## Federation repository context
+
+Source of truth: [`docs/REPOSITORY-CONTEXT.md`](https://github.com/FAIR-bioHeaders/FAIR-bioHeaders-Specification/blob/90ac86a1f01738177adfcaffc857e36f322e2979/docs/REPOSITORY-CONTEXT.md) in FAIR-bioHeaders-Specification (commit `90ac86a1`). Embedded copies are routing maps, not proof of implementation, adoption, release, publication or deployment. Update deliberately from the source and record the source commit; comparisons across repositories are advisory.
+
+| Repository / group | Purpose and owned responsibilities | Boundaries and handoffs |
+| --- | --- | --- |
+| [FAIR-bioHeaders-Specification](https://github.com/FAIR-bioHeaders/FAIR-bioHeaders-Specification) | Publication authority for adopted FH* contracts, shared core, format rules, version registry, mappings, examples and conformance. | Type repositories develop; shared publication happens here. Consumer implementation does not authorize schema changes. Frozen releases are immutable. |
+| [FHR-Specification](https://github.com/FAIR-bioHeaders/FHR-Specification), [FHP-Specification](https://github.com/FAIR-bioHeaders/FHP-Specification), [FHT-Specification](https://github.com/FAIR-bioHeaders/FHT-Specification), [FHGFF3](https://github.com/FAIR-bioHeaders/FHGFF3), [FHGM-Specification](https://github.com/FAIR-bioHeaders/FHGM-Specification) | Type development for FHR, FHP, FHT, FHGFF3 and native FHGM metadata. | Released contracts publish in Specification. FHGFF3 inherited tree has separate provenance/reuse restrictions. Native FHGM is distinct from an FHGFF3 header. |
+| [FAIR-bioHeaders-Tools](https://github.com/FAIR-bioHeaders/FAIR-bioHeaders-Tools) | Shared Rust core, CLI, assessment, bundled schemas, nf-core modules, Claude plugin and Galaxy wrappers. | Owns shared core, not contracts. Consumers are Python/R/Julia/Perl. Galaxy wrappers are transitional. Does not imply all bindings exist. |
+| [FAIR-bioHeaders-Tools-Python](https://github.com/FAIR-bioHeaders/FAIR-bioHeaders-Tools-Python), [FAIR-bioHeaders-Tools-R](https://github.com/FAIR-bioHeaders/FAIR-bioHeaders-Tools-R), [FAIR-bioHeaders-Tools-Julia](https://github.com/FAIR-bioHeaders/FAIR-bioHeaders-Tools-Julia), [FAIR-bioHeaders-Tools-Perl](https://github.com/FAIR-bioHeaders/FAIR-bioHeaders-Tools-Perl) | Language wrappers/consumers at documented readiness; Tools-Python also owns the current Python toolkit and migration bridge. | Consume the shared core according to accepted bindings. Preserve supported subsets, precision limits and unsupported cases. Use native tooling; no hidden runtimes. |
+| [FAIR-bioHeaders-Tools-JavaScript](https://github.com/FAIR-bioHeaders/FAIR-bioHeaders-Tools-JavaScript) | Independent JavaScript implementation. | Does not use the Rust backend. Owns its supported subset separately. |
+| [FAIR-bioHeaders-Nextflow](https://github.com/FAIR-bioHeaders/FAIR-bioHeaders-Nextflow) | Workflow composition, modules and pinned dependencies. | Does not own contracts or silently inherit all toolkit capabilities. |
+| [FAIR-bioHeader-Tools-Janeway-Plugin](https://github.com/FAIR-bioHeaders/FAIR-bioHeader-Tools-Janeway-Plugin) | Planned Janeway integration and submission verification. | Scaffold only; no endorsement. Reuse shared verification/export logic. |
+| [gff3-validator](https://github.com/FAIR-bioHeaders/gff3-validator) | GFF3 syntax, structure, SO and biology validation. | Separate from FH* header-schema validity, exact-file integrity and parent links. |
+| [fair-bioheaders.github.io](https://github.com/FAIR-bioHeaders/fair-bioheaders.github.io) | Public explanations, discovery, browser interfaces and deployment. | Not normative contract authority. Do not present candidates as implemented or released. |
+| [FHR-Citation](https://github.com/FAIR-bioHeaders/FHR-Citation) | Citation records and guidance. | Does not define contracts. Preserve registered identities and historical permissions. |
+| [.github](https://github.com/FAIR-bioHeaders/.github) | Organization profile and organization-level context. | Not automatically inherited by other checkouts. |
+| [FAIR-bioHeaders-Tools-Java](https://github.com/FAIR-bioHeaders/FAIR-bioHeaders-Tools-Java) (archived) | Historical Java implementation. | Archived; not an active binding target. |
+
+Excluded: [bioconda-recipes](https://github.com/FAIR-bioHeaders/bioconda-recipes) is an upstream fork and does not receive federation policy merely because the fork exists.
+
+Cross-cutting: this table is a routing map, not proof of implementation, adoption, release, publication or deployment. Source merge, installed behavior, publication, production compatibility and human acceptance are separate gates. MP-4 freezes, Q3b boundaries and the stopped Fulcrum book lane are not reopened by this documentation work. Deposition policy stays in `docs/DEPOSITION-STRATEGY.md`.
+
+` + "\n"
+## Agent merge policy and project routing
+
+Attribution: every agent-authored GitHub comment, review, inline comment and reply must identify `Agent: <actual model> | Family: <actual family>`. Do not invent identities or families. Apply prospectively.
+
+Default merge gates: cross-family approval; current-head green CI; all reviews dispositioned; scope, protections and verification. Same-family reviews are useful but do not satisfy cross-family approval. Pending, failed, cancelled or `NOT_RUN` checks are not passes. Human overrides must be explicit, attributable and recorded; a general request to finish work is not an override. Preserve protections and never fabricate receipts or proxies.
+
+Project routing and completion: see [`docs/PROJECT-ROUTING.md`](https://github.com/FAIR-bioHeaders/FAIR-bioHeaders-Specification/blob/eba27b722b68d9adf3aac27aa0aad9fe1907d086/docs/PROJECT-ROUTING.md). A Done column alone is insufficient; verify external/human/publication requirements and preserve history. Do not waive acceptance silently.
+
+` + "\n"
 ## Issue, project and code-review behavior
 
 ### Issues and the connected project
@@ -620,7 +744,7 @@ allocating paths, not merely after JSON input size/depth checks.
 
 ### Code review on a PR
 
-When a PR receives code review (human or Copilot):
+When a PR receives code review (human or model):
 
 1. Read the overall review and every inline comment before changing anything.
 2. Make each fix in a **new commit**. Do not amend or force-push over reviewed
@@ -632,5 +756,5 @@ When a PR receives code review (human or Copilot):
 6. Treat optional suggestions as required unless they are genuinely out of
    scope; state why and link a follow-up issue.
 
-Do not push to a repository's main branch or merge a PR without maintainer
-approval.
+Agents never merge or push directly to the default branch. Humans merge;
+adoption and publication keep their separate gates.

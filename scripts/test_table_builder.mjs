@@ -20,6 +20,7 @@ const json = (path) => JSON.parse(read(path).toString('utf8'));
 // The builder's local catalog, keyed by snapshot file name exactly as the browser
 // wiring builds it in `init()`.
 const snapshots = {
+  'fht-v0.7.0.json': json('../assets/schema/fht-v0.7.0.json'),
   'fhr.json': json('../assets/schema/fhr.json'),
   'fhr-v0.3.1.json': json('../assets/schema/fhr-v0.3.1.json'),
   'fhr-v0.4.0.json': json('../assets/schema/fhr-v0.4.0.json'),
@@ -127,6 +128,39 @@ test('YAML preserves ambiguous strings and control characters', () => {
   }
 });
 
+// YAML 1.1/1.2 printable set (c-printable). Every other code unit, and any
+// surrogate not part of a pair, must reach the file as an escape sequence.
+const YAML_PRINTABLE = /^[\t\n\r\u0020-\u007e\u0085\u00a0-\ud7ff\ue000-\ufffd\u{10000}-\u{10ffff}]*$/u;
+
+test('YAML escapes every character a YAML loader treats as non-printable', () => {
+  const awkward = ['\u007f', '\u0080', '\u0085', '\u009f', '\u2028', '\u2029', '\ufffe', '\uffff', '\ud800', '\udfff'];
+  for (let code = 0x7f; code <= 0x9f; code += 1) awkward.push(String.fromCharCode(code));
+  for (const character of awkward) {
+    const record = { genome: 'a' + character + 'b' };
+    const yaml = tb.toYaml(record, development);
+    assert.match(yaml, YAML_PRINTABLE, 'U+' + character.charCodeAt(0).toString(16).padStart(4, '0') + ' is escaped');
+    for (const version of ['1.1', '1.2']) {
+      assert.deepEqual(parse(yaml, { version }), record);
+    }
+  }
+  // Printable non-ASCII text, including a paired astral character, stays literal.
+  const literal = { genome: 'caf\u00e9 \u{1f9ec} \u00a0' };
+  const yaml = tb.toYaml(literal, development);
+  assert.ok(yaml.includes('caf\u00e9 \u{1f9ec} \u00a0'));
+  assert.deepEqual(parse(yaml), literal);
+});
+
+test('inherited Object.prototype names are not treated as schema properties', () => {
+  for (const name of ['toString', '__proto__', 'constructor', 'hasOwnProperty']) {
+    const record = currentRecord();
+    Object.defineProperty(record, name, { value: 'value', enumerable: true, writable: true, configurable: true });
+    const errors = tb.validateRecord(record, fhrCurrent).filter((e) => e.path.join('.') === name);
+    assert.ok(errors.length, name + ' is reported');
+    assert.ok(errors.some((e) => e.message === 'is not an allowed property'), name + ': ' + JSON.stringify(errors));
+    assert.deepEqual(tb.extensionKeys(record, fhrCurrent), []);
+  }
+});
+
 test('schema selection honors supported release aliases and never falls back', () => {
   const stubDevelopment = { properties: { genome: { type: 'string', minLength: 20 } } };
   const stubRelease = { properties: { genome: { type: 'string' } } };
@@ -191,6 +225,95 @@ test('absent optional fields are omitted from YAML output', () => {
   assert.doesNotMatch(tb.toYaml(minimal, development), /funding/);
 });
 
+// --------------------------------------------------- preservation and inertness
+// (issue #15 items 5-6: the byte classes and sigils the earlier escaping tests
+// did not place in free-text values — bidi/zero-width controls, YAML tag and
+// indicator characters, and URI fields holding executable-scheme URLs.)
+
+test('bidi and zero-width control bytes in free text survive every export as inert text', () => {
+  const marks = ['\u202A', '\u202B', '\u202C', '\u202D', '\u202E',        // bidi embedding/override
+    '\u2066', '\u2067', '\u2068', '\u2069',                                // bidi isolates
+    '\u200B', '\u200C', '\u200D', '\u2060', '\uFEFF'];                     // zero-width and BOM/word-joiner
+  for (const mark of marks) {
+    const record = currentRecord();
+    record.documentation = 'a' + mark + 'b';
+    assert.deepEqual(tb.validateRecord(record, fhrCurrent), [], 'U+' + mark.charCodeAt(0).toString(16));
+    const value = record.documentation;
+    assert.deepEqual(parse(tb.toYaml(record, fhrCurrent)), record, 'YAML preserves the byte exactly');
+    const div = tb.microdataDiv(record, fhrCurrent);
+    assert.ok(div.includes('itemprop="documentation" data-fhr-type="string">' + value + '</span>'),
+      'microdata carries the text untouched (rendered via textContent in the browser)');
+    const html = tb.standaloneHtml(record, fhrCurrent);
+    assert.ok(!/<script/i.test(html) && !/<a[ >]/i.test(html), 'the byte cannot open or forge markup');
+  }
+});
+
+test('YAML indicator and tag characters never escape their quoted scalar', () => {
+  const tokens = ['*alias', '&anchor', '!!py/object:tag', '!custom', '@reserved', '`reserved',
+    '- dash first', 'key: value', 'x: {y: 1}', '[1, 2]', '{a: 1}', '%TAG directive',
+    '# comment start', '> folded', '| literal', 'line\nnext: 1', '\ttab first', '---', '...',
+    '? query', ': border', ', comma', '[bracket]', '{} empty'];
+  for (const token of tokens) {
+    const record = currentRecord();
+    record.instrument = ['plain', token];
+    record.funding = token;
+    assert.deepEqual(tb.validateRecord(record, fhrCurrent), [], JSON.stringify(token));
+    const yaml = tb.toYaml(record, fhrCurrent);
+    assert.deepEqual(parse(yaml, { version: '1.2' }), record, JSON.stringify(token) + ' (1.2)');
+    assert.deepEqual(parse(yaml, { version: '1.1' }), record, JSON.stringify(token) + ' (1.1)');
+    for (const line of yaml.split('\n')) {
+      const shape = line.trim();
+      if (!shape) continue;
+      assert.ok(/^[A-Za-z_][A-Za-z0-9_.-]*:( |$)/.test(shape) || shape === '-' || /^- \S/.test(shape),
+        'unexpected structural line: ' + JSON.stringify(line));
+    }
+  }
+});
+
+test('executable-scheme URIs are inert text: exports never write a link', () => {
+  for (const target of ['javascript:alert(1)', 'vbscript:msgbox(1)',
+    'data:text/html,%3Cscript%3Ealert(1)%3C%2Fscript%3E']) {
+    const record = currentRecord();
+    record.relatedLink = [target];
+    record.documentation = target + ' javascript&colon;alert(1)';
+    // These are valid absolute URIs per RFC 3986 — the grammar the released
+    // toolkit enforces for `format: uri` (verified 2026-11-19 against
+    // fair-bioheaders 0.12.0). Safety in the exports is rendering, not a
+    // scheme allow-list, and that is what the rest of this test pins.
+    assert.deepEqual(tb.validateRecord(record, fhrCurrent), [], target);
+    const html = tb.standaloneHtml(record, fhrCurrent);
+    assert.ok(!/<a[ >]/i.test(html) && !/href=/i.test(html) && !/<script/i.test(html), target);
+    const div = tb.microdataDiv(record, fhrCurrent);
+    assert.ok(!/href=/i.test(div), target + ' stays out of any attribute position');
+    assert.ok(div.includes('>' + tb.escapeHtml(target) + '<'), target + ' is a typed string leaf');
+    assert.ok(div.includes(tb.escapeHtml(record.documentation)) && !div.includes('javascript&colon;'),
+      'the entity lookalike stays double-escaped as text');
+  }
+});
+
+test('format uri follows the toolkit RFC 3986 grammar, not WHATWG laxness', () => {
+  // fair-bioheaders 0.12.0 (jsonschema strict checker, run 2026-11-19) rejects
+  // `data:text/html,<script>alert(1)</script>` as not a URI; WHATWG `new URL()`
+  // had accepted it. The browser validator now refuses the same strings, so the
+  // builder cannot export a record the released reader declines.
+  for (const bad of ['data:text/html,<script>alert(1)</script>', 'https://exa mple.org/',
+    'https://example.org/a"b', 'https://example.org/%GG', 'https://example.org:abc/',
+    'https://example.org/a#one#two', 'https://[2001:db8:::1]/', 'http://[unbalanced',
+    'not a uri at all', '', 'javascript&colon;alert(1)']) {
+    const record = currentRecord();
+    record.relatedLink = [bad];
+    const errors = tb.validateRecord(record, fhrCurrent);
+    assert.ok(errors.some((e) => e.path.join('.') === 'relatedLink.0' && /uri/i.test(e.message)),
+      JSON.stringify(bad));
+  }
+  for (const good of ['https://example.org/a&b%3Cc%3Ed%22e%27f#frag', 'https://[2001:db8::1]/', 'urn:isbn:0451450523',
+    'https://identifiers.org/taxonomy:9606', 'http://ok.example:8080/p;params?q=1+2']) {
+    const record = currentRecord();
+    record.relatedLink = [good];
+    assert.deepEqual(tb.validateRecord(record, fhrCurrent), [], good);
+  }
+});
+
 // ---------------------------------------------------------------- pinned snapshots
 
 const PINNED = {
@@ -223,7 +346,8 @@ test('the registry declares the versions the shared release registry publishes',
   assert.equal(registry.current, 'v0.6.0');
   for (const entries of Object.values(tb.RELEASES)) {
     for (const entry of entries) {
-      const published = registry.releases[entry.release][entry.type];
+      const selectedRegistry = entry.type === 'FHT' ? json('../scripts/fht-candidate/versions.json') : registry;
+      const published = selectedRegistry.releases[entry.release][entry.type];
       assert.equal(entry.declares, published, `${entry.type} ${entry.release}`);
       const enumValues = snapshots[entry.snapshot].properties.schemaVersion.enum;
       if (Array.isArray(enumValues)) {
@@ -429,7 +553,7 @@ test('the FHGFF3 1.2 contract follows the same BUSCO rule', () => {
 // ------------------------------------------------------------------ v0.6.0 records
 
 for (const name of ['example.fhr.json', 'extension-fields.fhr.yaml', 'rich-database.fhp.json',
-  'rich-mixed.fhp.yaml', 'minimal-reference.fhgff3.json', 'rich.fhgff3.yaml', 'dotted-lineage.fhp.yaml']) {
+  'rich-mixed-canonical.fhp.yaml', 'minimal-reference.fhgff3.json', 'rich.fhgff3.yaml', 'dotted-lineage.fhp.yaml']) {
   test(`released-shape fixture ${name} validates and survives YAML/table export`, () => {
     const record = releaseFixture(name);
     const kind = tb.recordType(record);
@@ -444,9 +568,9 @@ for (const name of ['example.fhr.json', 'extension-fields.fhr.yaml', 'rich-datab
       assert.match(html, /<h2>Machine-readable FHP microdata<\/h2>/);
       assert.ok(html.includes('<div itemscope itemtype="' + tb.FHP_ITEMTYPE_URL + '">'));
     } else if (kind === 'FHGFF3') {
-      assert.ok(!html.includes('itemscope'), 'FHGFF3 HTML carries no microdata');
-      assert.match(html, /HTML microdata is not supported/);
-      assert.throws(() => tb.microdataDiv(record, schema), /only supported for FHR and FHP/);
+      assert.ok(html.includes('<div itemscope itemtype="' + tb.FHGFF3_ITEMTYPE_URL + '">'));
+      assert.match(html, /Experimental FHGFF3 HTML binding/);
+      assert.match(html, /JSON-LD is unsupported/);
     }
     const groups = tb.tableRows(record);
     if (kind === 'FHR') {
@@ -478,16 +602,18 @@ for (const name of ['rich-database.fhp.json', 'rich-mixed.fhp.yaml', 'minimal-re
     const schema = kind === 'FHP' ? snapshots['fhp-v0.4.0.json'] : snapshots['fhgff3-v0.4.0.json'];
     assert.equal(record.schema, `https://w3id.org/fair-bioheaders/${kind.toLowerCase()}/v0.4.0`);
     assert.equal(record.schemaVersion, '1.0');
-    assert.deepEqual(tb.validateRecord(record, schema), []);
+    const errors = tb.validateRecord(record, schema);
+    if (name === 'rich-mixed.fhp.yaml') {
+      assert.ok(errors.some(e => e.path.join('.') === 'derivedFrom.0.checksum' && e.message.includes('canonical')), 'historical noncanonical placeholder is rejected without rewriting fixture bytes');
+    } else assert.deepEqual(errors, []);
     assert.deepEqual(parse(tb.toYaml(record, schema)), record);
     const html = tb.standaloneHtml(record, schema);
     if (kind === 'FHP') {
       assert.match(html, /<h2>Machine-readable FHP microdata<\/h2>/);
       assert.ok(html.includes('<div itemscope itemtype="' + tb.FHP_ITEMTYPE_URL + '">'));
     } else {
-      assert.ok(!html.includes('itemscope'));
-      assert.match(html, /HTML microdata is not supported/);
-      assert.throws(() => tb.microdataDiv(record, schema), /only supported for FHR and FHP/);
+      assert.ok(html.includes(tb.FHGFF3_ITEMTYPE_URL));
+      assert.match(html, /Experimental FHGFF3 HTML binding/);
     }
     for (const key of Object.keys(record)) {
       assert.ok(tb.tableRows(record)[0].rows.some((row) => row.label === key || row.label.startsWith(key + '.')), key);
@@ -622,7 +748,7 @@ test('builder snapshots use only validation keywords the browser validator imple
   const known = new Set(['$schema', '$id', '$ref', '$defs', 'definitions', 'title', 'description', 'type',
     'properties', 'required', 'additionalProperties', 'items', 'anyOf', 'allOf', 'not', 'if', 'then', 'else',
     'const', 'contains', 'minContains', 'enum', 'format', 'minimum', 'maximum', 'pattern', 'minLength',
-    'maxLength', 'patternProperties', 'propertyNames']);
+    'maxLength', 'minItems', 'uniqueItems', 'patternProperties', 'propertyNames']);
   const container = new Set(['properties', '$defs', 'definitions', 'patternProperties']);
   for (const [file, schema] of Object.entries(snapshots)) {
     function visit(node) {
@@ -638,5 +764,86 @@ test('builder snapshots use only validation keywords the browser validator imple
       }
     }
     visit(schema);
+  }
+});
+
+
+// Named runtime policy controls: schemas are deliberately kept byte-frozen.
+for (const name of ['example.fhr.json', 'rich-database.fhp.json', 'rich.fhgff3.yaml']) {
+  test(`R4 metadata-only canonical checksum control: ${name}`, () => {
+    const record = releaseFixture(name);
+    const schema = tb.selectSchema(record.schema, snapshots);
+    record.checksum = 'A'.repeat(42) + 'B=';
+    assert.ok(tb.validateRecord(record, schema).some(e => e.path.join('.') === 'checksum' && e.message.includes('canonical')));
+    record.checksum = 'A'.repeat(43) + '=';
+    assert.deepEqual(tb.validateRecord(record, schema), []);
+    record['x-arbitrary'] = { checksum: 'not a standard checksum' };
+    assert.deepEqual(tb.validateRecord(record, schema), []);
+  });
+}
+for (const name of ['rich-database.fhp.json', 'rich.fhgff3.yaml']) {
+  test(`R4 nested parent checksum control: ${name}`, () => {
+    const record = releaseFixture(name);
+    if (!record.derivedFrom) record.derivedFrom = [{ headerType: 'FHR', relationship: 'translatedFrom', checksum: 'A'.repeat(43) + '=' }];
+    const schema = tb.selectSchema(record.schema, snapshots);
+    record.derivedFrom[0].checksum = 'A'.repeat(42) + 'B=';
+    assert.ok(tb.validateRecord(record, schema).some(e => e.path.join('.') === 'derivedFrom.0.checksum' && e.message.includes('canonical')));
+    record.derivedFrom[0].checksum = 'A'.repeat(43) + '=';
+    assert.deepEqual(tb.validateRecord(record, schema), []);
+  });
+  test(`V1–V4 selector controls: ${name}`, () => {
+    const record = releaseFixture(name);
+    const type = tb.recordType(record).toLowerCase();
+    record.schema = `https://w3id.org/fair-bioheaders/${type}/v0.4.0`;
+    const selected = tb.selectSchema(record.schema, snapshots);
+    assert.ok(selected);
+    assert.ok(tb.validateRecord(record, selected).length, 'new contract version must fail under the cited old release');
+    record.schema = `https://w3id.org/fair-bioheaders/${type}/v99.0.0`;
+    assert.equal(tb.selectSchema(record.schema, snapshots), null, 'unknown release has no fallback');
+  });
+}
+
+test('frozen v0.6.0 noncanonical mixed-parent placeholder stays rejected', () => {
+  const record = releaseFixture('rich-mixed.fhp.yaml');
+  assert.ok(tb.validateRecord(record, snapshots['fhp-v0.6.0.json']).some(e => e.path.join('.') === 'derivedFrom.0.checksum' && e.message.includes('canonical')));
+});
+
+
+test('missing or inherited schema references fail closed instead of validating against an empty schema', () => {
+  for (const ref of ['#/$defs/Absent', '#/__proto__']) {
+    const broken = { type: 'object', properties: { value: { $ref: ref } } };
+    assert.throws(() => tb.validateRecord({ value: 'unchecked' }, broken), /Unresolvable pinned schema reference/);
+  }
+  const valid = { type: 'object', properties: { value: { $ref: '#/$defs/Text' } },
+    $defs: { Text: { type: 'string', minLength: 2 } } };
+  assert.deepEqual(tb.validateRecord({ value: 'valid' }, valid), []);
+  assert.ok(tb.validateRecord({ value: 'x' }, valid).length > 0);
+});
+
+
+test('chained unresolved and cyclic references are not vacuous valid schemas', () => {
+  for (const target of [{ $ref: '#/$defs/Missing' }, { $ref: '#/$defs/Chain' }]) {
+    const schema = { type: 'object', properties: { value: { $ref: '#/$defs/Chain' } }, $defs: { Chain: target } };
+    assert.throws(() => tb.validateRecord({ value: 'unchecked' }, schema), /pinned schema reference/);
+  }
+});
+
+
+test('reference targets must be schemas and false schemas cannot pass vacuously', () => {
+  const root = target => ({ type: 'object', properties: { value: { $ref: '#/$defs/Target' } }, $defs: { Target: target } });
+  assert.throws(() => tb.validateRecord({ value: 'x' }, root('annotation text')), /Unsupported pinned schema reference target/);
+  assert.ok(tb.validateRecord({ value: 'x' }, root(false)).length > 0);
+  assert.deepEqual(tb.validateRecord({ value: 'x' }, root(true)), []);
+});
+
+
+test('falsy or non-string reference declarations are rejected rather than treated as absent', () => {
+  for (const ref of ['', null, false, 0, [], {}]) {
+    const direct = { type: 'object', properties: { value: { $ref: ref } } };
+    const chained = { type: 'object', properties: { value: { $ref: '#/$defs/Target' } },
+      $defs: { Target: { $ref: ref } } };
+    for (const schema of [direct, chained]) {
+      assert.throws(() => tb.validateRecord({ value: 'unchecked' }, schema), /Unsupported pinned schema reference/);
+    }
   }
 });

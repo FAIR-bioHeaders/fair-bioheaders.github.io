@@ -1,8 +1,8 @@
 /* ==========================================================================
    FAIR BioHeaders table builder
-   Builds one typed FHR, FHP or FHGFF3 metadata record from a form, validates it
+   Builds one typed FHR, FHP, FHGFF3 or FHT metadata record from a form, validates it
    against the selected supported schema snapshot, and produces a readable table,
-   a standalone HTML document (with FHR and FHP microdata), and a YAML metadata
+   a standalone HTML document (with type-specific microdata), and a YAML metadata
    file.
 
    The pure functions are exported for Node tests; the DOM wiring runs only in
@@ -64,6 +64,12 @@
           SHARED_RAW + 'v0.4.0/fhp.json'
         ] }
     ],
+    FHT: [
+      { type: 'FHT', release: 'v0.7.0', declares: '1.0', snapshot: 'fht-v0.7.0.json',
+        aliases: ['https://w3id.org/fair-bioheaders/fht/v0.7.0',
+          'https://w3id.org/fair-bioheaders/fht/v0.7.0/', SHARED_RAW + 'v0.7.0/fht.json',
+          SHARED_RAW + 'main/fht.json'] }
+    ],
     FHGFF3: [
       { type: 'FHGFF3', release: 'v0.6.0', declares: '1.2', snapshot: 'fhgff3-v0.6.0.json',
         aliases: [
@@ -87,14 +93,16 @@
     declares: 1, legacy: true, aliases: [SCHEMA_URL] };
 
   function allReleases() {
-    return [DEVELOPMENT].concat(RELEASES.FHR, RELEASES.FHP, RELEASES.FHGFF3);
+    return [DEVELOPMENT].concat(RELEASES.FHR, RELEASES.FHP, RELEASES.FHGFF3, RELEASES.FHT);
   }
 
   // The FHP itemtype identity is the raw-main FHP schema URL, fixed by the FHP
   // microdata binding (FHP-Specification docs/FHP-MICRODATA.md F1); the record's
   // own `schema` property selects the contract version. FHP is never labeled
-  // with the FHR itemtype. FHGFF3 has no website microdata binding yet.
+  // with the FHR itemtype. FHGFF3 uses its own H1 identity.
+  var FHT_ITEMTYPE_URL = 'https://w3id.org/fair-bioheaders/fht/v0.7.0';
   var FHP_ITEMTYPE_URL = SHARED_RAW + 'main/fhp.json';
+  var FHGFF3_ITEMTYPE_URL = SHARED_RAW + 'main/fhgff3.json';
 
   // The extension-key pattern the released v0.5.0+ contracts declare. Named here for
   // reader-facing help text; validation always reads patternProperties from the bytes.
@@ -127,13 +135,13 @@
   }
 
   function recordType(record) {
-    var match = String(record.schema || '').match(/(?:\/)(fhp|fhgff3)(?:\/|\.json)/);
+    var match = String(record.schema || '').match(/(?:\/)(fhp|fhgff3|fht)(?:\/|\.json)/);
     return match ? match[1].toUpperCase() : 'FHR';
   }
 
   function recordTitle(record) {
-    return recordType(record) + ' metadata' + ((record.genome || record.proteome || record.annotation) ?
-      ': ' + (record.genome || record.proteome || record.annotation) : '');
+    return recordType(record) + ' metadata' + ((record.genome || record.proteome || record.annotation || record.transcriptome) ?
+      ': ' + (record.genome || record.proteome || record.annotation || record.transcriptome) : '');
   }
 
   // Canonical output order, matching the schema's property order.
@@ -291,21 +299,152 @@
     return actual === type;
   }
 
+  // A schema's own property definition, never one inherited from
+  // Object.prototype (a record key such as toString or __proto__).
+  function ownProperty(object, key) {
+    return object && Object.prototype.hasOwnProperty.call(object, key) ? object[key] : undefined;
+  }
+
   function resolveRef(schema, root) {
-    if (!schema || !schema.$ref) return schema;
-    if (schema.$ref.indexOf('#/') !== 0) throw new Error('Unsupported external schema reference');
-    return schema.$ref.slice(2).split('/').reduce(function (node, part) {
-      return node && node[part.replace(/~1/g, '/').replace(/~0/g, '~')] !== undefined ? node[part.replace(/~1/g, '/').replace(/~0/g, '~')] : {};
-    }, root);
+    var seen = [];
+    while (schema && Object.prototype.hasOwnProperty.call(schema, '$ref')) {
+      var reference = schema.$ref;
+      if (typeof reference !== 'string' || reference.length === 0) {
+        throw new Error('Unsupported pinned schema reference: expected a nonempty local pointer');
+      }
+      if (reference.indexOf('#/') !== 0) throw new Error('Unsupported external schema reference');
+      if (seen.indexOf(reference) !== -1) throw new Error('Cyclic pinned schema reference: ' + reference);
+      seen.push(reference);
+      schema = reference.slice(2).split('/').reduce(function (node, part) {
+        var target = ownProperty(node, part.replace(/~1/g, '/').replace(/~0/g, '~'));
+        if (target === undefined) throw new Error('Unresolvable pinned schema reference: ' + reference);
+        return target;
+      }, root);
+    }
+    if (seen.length && (schema === null || (typeof schema !== 'object' && typeof schema !== 'boolean') || Array.isArray(schema))) {
+      throw new Error('Unsupported pinned schema reference target');
+    }
+    return schema;
+  }
+
+  function checkSchemaReferences(node, root) {
+    if (!node || typeof node !== 'object') return;
+    resolveRef(node, root);
+    ['$defs', 'definitions', 'properties', 'patternProperties', 'dependentSchemas'].forEach(function (key) {
+      Object.keys(node[key] || {}).forEach(function (name) { checkSchemaReferences(node[key][name], root); });
+    });
+    ['items', 'additionalProperties', 'contains', 'not', 'if', 'then', 'else', 'propertyNames',
+      'unevaluatedProperties'].forEach(function (key) { checkSchemaReferences(node[key], root); });
+    ['allOf', 'anyOf', 'oneOf', 'prefixItems'].forEach(function (key) {
+      (node[key] || []).forEach(function (child) { checkSchemaReferences(child, root); });
+    });
   }
 
   function isUri(value) {
-    try {
-      new URL(value);
+    value = String(value);
+    var match = /^([A-Za-z][A-Za-z0-9+.-]*):/.exec(value);
+    if (!match) return false;
+
+    function component(text, extra) {
+      for (var i = 0; i < text.length; i++) {
+        var character = text.charAt(i);
+        if (character === '%') {
+          if (!/^[0-9A-Fa-f]{2}$/.test(text.slice(i + 1, i + 3))) return false;
+          i += 2;
+        } else if (!/[A-Za-z0-9._~-]/.test(character) &&
+          !/[!$&'()*+,;=]/.test(character) && extra.indexOf(character) === -1) {
+          return false;
+        }
+      }
       return true;
-    } catch (error) {
-      return false;
     }
+
+    function ipv4(address) {
+      var octets = address.split('.');
+      return octets.length === 4 && octets.every(function (octet) {
+        return /^(?:25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9]?[0-9])$/.test(octet);
+      });
+    }
+
+    function ipv6(address) {
+      if (address.indexOf('.') !== -1) {
+        var lastColon = address.lastIndexOf(':');
+        if (lastColon === -1 || !ipv4(address.slice(lastColon + 1))) return false;
+        address = address.slice(0, lastColon) + ':0:0';
+      }
+      var compression = address.indexOf('::');
+      var compressed = compression !== -1;
+      if (address.indexOf(':::') !== -1 ||
+        (compressed && compression !== address.lastIndexOf('::'))) return false;
+      var groups = compressed
+        ? (address.slice(0, compression) ? address.slice(0, compression).split(':') : [])
+          .concat(address.slice(compression + 2) ? address.slice(compression + 2).split(':') : [])
+        : address.split(':');
+      if (groups.some(function (group) { return !/^[0-9A-Fa-f]{1,4}$/.test(group); })) return false;
+      return compressed ? groups.length < 8 : groups.length === 8;
+    }
+
+    function ipLiteral(host) {
+      if (/^v[0-9A-Fa-f]+\.[A-Za-z0-9._~!$&'()*+,;=:-]+$/i.test(host)) return true;
+      return ipv6(host);
+    }
+
+    function authorityIsValid(authority) {
+      var at = authority.indexOf('@');
+      if (at !== -1) {
+        if (!component(authority.slice(0, at), ':') || authority.indexOf('@', at + 1) !== -1) return false;
+        authority = authority.slice(at + 1);
+      }
+
+      var host;
+      var port = null;
+      if (authority.charAt(0) === '[') {
+        var close = authority.indexOf(']');
+        if (close === -1 || !ipLiteral(authority.slice(1, close))) return false;
+        host = authority.slice(0, close + 1);
+        var suffix = authority.slice(close + 1);
+        if (suffix && suffix.charAt(0) !== ':') return false;
+        if (suffix) port = suffix.slice(1);
+      } else {
+        if (authority.indexOf('[') !== -1 || authority.indexOf(']') !== -1) return false;
+        var colon = authority.indexOf(':');
+        if (colon !== -1) {
+          if (colon !== authority.lastIndexOf(':')) return false;
+          host = authority.slice(0, colon);
+          port = authority.slice(colon + 1);
+        } else {
+          host = authority;
+        }
+        if (!component(host, '')) return false;
+      }
+      return port === null || /^[0-9]*$/.test(port);
+    }
+
+    var remainder = value.slice(match[0].length);
+    var fragment = remainder.indexOf('#');
+    if (fragment !== -1) {
+      if (fragment !== remainder.lastIndexOf('#') || !component(remainder.slice(fragment + 1), '/?:@')) return false;
+      remainder = remainder.slice(0, fragment);
+    }
+    var query = remainder.indexOf('?');
+    if (query !== -1) {
+      if (!component(remainder.slice(query + 1), '/?:@')) return false;
+      remainder = remainder.slice(0, query);
+    }
+
+    var path = remainder;
+    if (remainder.indexOf('//') === 0) {
+      var pathStart = remainder.indexOf('/', 2);
+      var authority = pathStart === -1 ? remainder.slice(2) : remainder.slice(2, pathStart);
+      path = pathStart === -1 ? '' : remainder.slice(pathStart);
+      if (!authorityIsValid(authority) || (path && path.charAt(0) !== '/') || !component(path, ':/@')) return false;
+    } else if (remainder.charAt(0) === '/' && remainder.indexOf('//') !== 0) {
+      if (!component(path, ':/@')) return false;
+    } else if (remainder) {
+      if (remainder.charAt(0) === '/') return false;
+      if (!component(path, ':/@')) return false;
+    }
+    return true;
   }
 
   function isDate(value) {
@@ -318,6 +457,8 @@
 
   function validateSchema(value, schema, root, path, errors) {
     schema = resolveRef(schema, root);
+    if (schema === true) return;
+    if (schema === false) { errors.push({ path: path, message: 'is forbidden by the cited schema' }); return; }
     function matches(node) {
       var sink = [];
       validateSchema(value, node, root, path, sink);
@@ -386,12 +527,33 @@
         errors.push({ path: path, message: 'must be <= ' + schema.maximum });
       }
     }
+    if (Array.isArray(value)) {
+      if (schema.minItems !== undefined && value.length < schema.minItems) {
+        errors.push({ path: path, message: 'must contain at least ' + schema.minItems + ' items' });
+      }
+      if (schema.uniqueItems) {
+        function identity(item) {
+          if (Array.isArray(item)) return ['array', item.map(identity)];
+          if (item && typeof item === 'object') return ['object', Object.keys(item).sort().map(function (key) { return [key, identity(item[key])]; })];
+          return [typeof item, item];
+        }
+        var seen = new Set();
+        value.forEach(function (item) {
+          var key = JSON.stringify(identity(item));
+          if (seen.has(key)) errors.push({ path: path, message: 'must contain unique items' });
+          seen.add(key);
+        });
+      }
+    }
     if (Array.isArray(value) && schema.items) {
       value.forEach(function (item, index) {
         validateSchema(item, schema.items, root, path.concat([index]), errors);
       });
     }
     if (jsonType(value) === 'object') {
+      if (schema.minProperties !== undefined && Object.keys(value).length < schema.minProperties) {
+        errors.push({ path: path, message: 'must contain at least ' + schema.minProperties + ' property' });
+      }
       var properties = schema.properties || {};
       var patterns = schema.patternProperties || {};
       (schema.required || []).forEach(function (key) {
@@ -415,7 +577,7 @@
       }
       Object.keys(value).forEach(function (key) {
         var matched = false;
-        if (properties[key]) {
+        if (ownProperty(properties, key)) {
           matched = true;
           validateSchema(value[key], properties[key], root, path.concat([key]), errors);
         }
@@ -432,9 +594,43 @@
     }
   }
 
+  function completenessIssues(record) {
+    var counts = record.completeness;
+    var names = ['completeSingle', 'completeDuplicated', 'fragmented', 'missing', 'total'];
+    if (!counts || !names.every(function (key) { return Number.isSafeInteger(counts[key]); })) return [];
+    var sum = names.slice(0, 4).reduce(function (total, key) { return total + BigInt(counts[key]); }, BigInt(0));
+    return sum === BigInt(counts.total) ? [] : [{ path: ['completeness'], kind: 'semantic',
+      message: 'C1: completeness component counts must sum to total (sum ' + sum + ', total ' + counts.total + ')' }];
+  }
+
+  function capabilityIssues(value, path) {
+    path = path || [];
+    if (typeof value === 'number' && (!Number.isFinite(value) || (Number.isInteger(value) && !Number.isSafeInteger(value)))) {
+      return [{ path: path, kind: 'unsupported-value', message: 'Browser cannot preserve this numeric value exactly; use an exact-number runtime' }];
+    }
+    if (!value || typeof value !== 'object') return [];
+    return Object.keys(value).reduce(function (issues, key) {
+      return issues.concat(capabilityIssues(value[key], path.concat(Array.isArray(value) ? Number(key) : key)));
+    }, []);
+  }
+
   function validateRecord(record, schema) {
     var errors = [];
     validateSchema(record, schema, schema, [], errors);
+    // R4 applies outside the frozen JSON Schema bytes, including metadata-only
+    // exports and parent identities. Extension data is not a standard checksum.
+    function canonical(value, path) {
+      if (typeof value === 'string' && !/^[A-Za-z0-9+/]{42}[AEIMQUYcgkosw048]=$/.test(value)) {
+        errors.push({ path: path, message: 'must be a canonical SHA-512/256 base64 checksum (rule R4)' });
+      }
+    }
+    if (record && typeof record === 'object') {
+      canonical(record.checksum, ['checksum']);
+      if (Array.isArray(record.derivedFrom)) record.derivedFrom.forEach(function (parent, index) {
+        if (parent && typeof parent === 'object') canonical(parent.checksum, ['derivedFrom', index, 'checksum']);
+      });
+    }
+    if (record && recordType(record) === 'FHT') errors = errors.concat(capabilityIssues(record), completenessIssues(record));
     return errors;
   }
 
@@ -448,8 +644,12 @@
       // "integer" stays integral (N50 16).
       return declaredType === 'number' && Number.isInteger(value) ? value.toFixed(1) : String(value);
     }
+    // JSON.stringify already escapes C0 controls, quotes, backslashes and lone
+    // surrogates. YAML additionally treats DEL, the C1 block (U+0080-U+009F),
+    // U+FFFE and U+FFFF as non-printable, and U+0085/U+2028/U+2029 as line
+    // breaks, so a YAML loader rejects or folds them unless they are escaped.
     var text = String(value);
-    return JSON.stringify(text).replace(/[\u0085\u2028\u2029]/g, function (character) {
+    return JSON.stringify(text).replace(/[\u007f-\u009f\u2028\u2029\ufffe\uffff]/g, function (character) {
       return '\\u' + character.charCodeAt(0).toString(16).padStart(4, '0');
     });
   }
@@ -463,7 +663,7 @@
     var keys = order ? order.filter(function (key) { return object[key] !== undefined; }) : Object.keys(object);
     keys.forEach(function (key) {
       var value = object[key];
-      var node = resolveRef(props[key] || {}, root);
+      var node = resolveRef(ownProperty(props, key) || {}, root);
       if (Array.isArray(value)) {
         if (value.length === 0) { lines.push(pad + key + ': []'); return; }
         lines.push(pad + key + ':');
@@ -504,7 +704,7 @@
     var patterns = schema ? extensionPatterns(schema) : [];
     return Object.keys(record).filter(function (key) {
       if (!patterns.length) return key.indexOf('x-') === 0;
-      if (schema.properties && schema.properties[key]) return false;
+      if (ownProperty(schema.properties, key)) return false;
       return patterns.some(function (expression) { return new RegExp(expression).test(key); });
     });
   }
@@ -527,6 +727,12 @@
     return emitMap(record, 0, orderedKeys(record, schema, canonical), schema).join('\n') + '\n';
   }
 
+  // Pure record-order serializer for separately reviewed candidate profiles.
+  // It does not register a release or enable a type in the browser form.
+  function recordYaml(record, schema) {
+    return emitMap(record, 0, Object.keys(record), schema).join('\n') + '\n';
+  }
+
   // The declared data-fhr-type follows the schema where known, so a numeric
   // schemaVersion keeps type "number" even though JavaScript reports 1.0 as an
   // integer. Unknown paths fall back to the runtime value type.
@@ -546,13 +752,13 @@
     return 'string';
   }
 
-  function htmlValue(key, value, schemaNode) {
+  function htmlValue(key, value, schemaNode, root) {
     var prop = escapeHtml(key);
-    var resolved = schemaNode || {};
+    var resolved = root ? resolveRef(schemaNode || {}, root) : schemaNode || {};
     if (Array.isArray(value)) {
       var itemSchema = resolved.items || {};
       return '<span itemprop="' + prop + '" data-fhr-type="array">' +
-        value.map(function (item) { return htmlValue('item', item, itemSchema); }).join('') + '</span>';
+        value.map(function (item) { return htmlValue('item', item, itemSchema, root); }).join('') + '</span>';
     }
     if (value && typeof value === 'object') {
       var props = resolved.properties || {};
@@ -561,7 +767,7 @@
       var content = Object.keys(value)
         .filter(function (k) { return k.indexOf('x-') !== 0; })
         .map(function (k) {
-          return htmlValue(k, value[k], props[k]);
+          return htmlValue(k, value[k], ownProperty(props, k), root);
         }).join('');
       return '<span itemprop="' + prop + '" itemscope data-fhr-type="object">' + content + '</span>';
     }
@@ -572,8 +778,8 @@
 
   function microdataDiv(record, schema) {
     var kind = recordType(record);
-    if (kind !== 'FHR' && kind !== 'FHP') {
-      throw new Error('HTML microdata is only supported for FHR and FHP');
+    if (kind !== 'FHR' && kind !== 'FHP' && kind !== 'FHGFF3' && kind !== 'FHT') {
+      throw new Error('HTML microdata is only supported for FHR, FHP, FHGFF3 and FHT');
     }
     var props = (schema && schema.properties) || {};
     // FHR keeps its canonical FIELD_ORDER; FHP follows the record's own key
@@ -586,8 +792,8 @@
       .filter(function (key) {
         return record[key] !== undefined && extensions.indexOf(key) === -1;
       });
-    return '<div itemscope itemtype="' + (kind === 'FHR' ? SCHEMA_URL : FHP_ITEMTYPE_URL) + '">' +
-      order.map(function (key) { return htmlValue(key, record[key], props[key]); }).join('') + '</div>';
+    return '<div itemscope itemtype="' + (kind === 'FHR' ? SCHEMA_URL : kind === 'FHP' ? FHP_ITEMTYPE_URL : kind === 'FHT' ? FHT_ITEMTYPE_URL : FHGFF3_ITEMTYPE_URL) + '">' +
+      order.map(function (key) { return htmlValue(key, record[key], ownProperty(props, key), schema); }).join('') + '</div>';
   }
 
   // The M5 note a microdata writer owes the reader: which keys it left out.
@@ -691,13 +897,14 @@
   function standaloneHtml(record, schema) {
     var title = recordTitle(record);
     var kind = recordType(record);
-    var carriesMicrodata = kind === 'FHR' || kind === 'FHP';
+    var carriesMicrodata = kind === 'FHR' || kind === 'FHP' || kind === 'FHGFF3' || kind === 'FHT';
     return '<!doctype html>\n<html lang="en"><head><meta charset="utf-8">' +
       '<title>' + escapeHtml(title) + '</title></head><body>\n' +
       '<h1>' + escapeHtml(title) + '</h1>\n' +
       tableHtml(record) + '\n' +
       (carriesMicrodata ?
-        '<h2>Machine-readable ' + kind + ' microdata</h2>\n' + microdataDiv(record, schema) +
+        '<h2>Machine-readable ' + kind + ' microdata</h2>\n' +
+          (kind === 'FHT' ? '<p>FHT v0.7.0 typed HTML; JSON-LD is unsupported. Metadata validity does not verify file bytes, parent identity or biological derivation.</p>\n' : kind === 'FHGFF3' ? '<p>Experimental FHGFF3 HTML binding; JSON-LD is unsupported. Header metadata does not validate annotation features.</p>\n' : '') + microdataDiv(record, schema) +
           microdataOmissionNote(record, schema) :
         '<p>Readable table only: ' + kind + ' HTML microdata is not supported. Preserve the YAML metadata separately.</p>') + '\n' +
       '</body></html>\n';
@@ -709,6 +916,10 @@
     RELEASES: RELEASES,
     DEVELOPMENT: DEVELOPMENT,
     FHP_ITEMTYPE_URL: FHP_ITEMTYPE_URL,
+    FHGFF3_ITEMTYPE_URL: FHGFF3_ITEMTYPE_URL,
+    FHT_ITEMTYPE_URL: FHT_ITEMTYPE_URL,
+    completenessIssues: completenessIssues,
+    capabilityIssues: capabilityIssues,
     recordType: recordType,
     selectRelease: selectRelease,
     selectSchema: selectSchema,
@@ -722,6 +933,8 @@
     escapeHtml: escapeHtml,
     validateRecord: validateRecord,
     toYaml: toYaml,
+    recordYaml: recordYaml,
+    typedHtmlValue: htmlValue,
     microdataDiv: microdataDiv,
     standaloneHtml: standaloneHtml,
     tableRows: tableRows,
@@ -731,6 +944,8 @@
   if (typeof module !== 'undefined' && module.exports) {
     module.exports = api;
   }
+
+  if (typeof window !== 'undefined') window.FairBioHeadersBuilder = api;
 
   if (typeof document === 'undefined' || typeof module !== 'undefined') {
     return;
@@ -750,7 +965,7 @@
   // Extension fields are drafted separately from the record body: they are
   // name/value rows the producer appends, and the record is assembled from them
   // at generate time (see buildRecord).
-  var extensionDrafts = { FHR: [], FHP: [], FHGFF3: [] };
+  var extensionDrafts = { FHR: [], FHP: [], FHGFF3: [], FHT: [] };
 
   function extensionRows() {
     return extensionDrafts[activeType];
@@ -776,7 +991,6 @@
     if (attrs) {
       Object.keys(attrs).forEach(function (key) {
         if (key === 'text') node.textContent = attrs[key];
-        else if (key === 'html') node.innerHTML = attrs[key];
         else if (attrs[key] !== null && attrs[key] !== undefined) node.setAttribute(key, attrs[key]);
       });
     }
@@ -871,7 +1085,7 @@
     wrap.appendChild(el('legend', { text: 'Extension fields' }));
     wrap.appendChild(el('p', { class: 'tb-help', id: 'tb-extensions-help', text:
       'Optional keys the released contracts call extension fields (docs/FORMAT.md rule R15). A name must match '
-      + EXTENSION_KEY_PATTERN + ' and the value is recorded as text. Only FHR 2.1 and FHP/FHGFF3 1.1 or later '
+      + EXTENSION_KEY_PATTERN + ' and the value is recorded as text. FHR 2.1, FHP/FHGFF3 1.1 or later and FHT 1.0 '
       + 'accept them, so a record citing an older release — or stating an older schemaVersion — reports the key '
       + 'as unknown. They appear in the readable table and the YAML; HTML microdata carries none '
       + '(docs/MICRODATA.md M5).' }));
@@ -1128,7 +1342,12 @@
   function renderFamilyForm(container) {
     var root = activeSnapshot();
     var form = el('form', { class: 'tb-form', novalidate: 'novalidate' });
-    var sections = [
+    var sections = activeType === 'FHT' ? [
+      ['Resource', ['schema', 'schemaVersion', 'transcriptome', 'transcriptomeSynonym', 'version', 'assemblyType', 'moleculeType', 'taxon', 'metadataAuthor', 'dateCreated']],
+      ['Provenance and methods', ['assemblyAuthor', 'assemblySoftware', 'derivedFrom', 'instrument', 'libraryStrategy', 'strandedness', 'sequencingRuns', 'sample']],
+      ['Reported statistics', ['vitalStats', 'completeness']],
+      ['Identifiers, rights and integrity', ['accessionID', 'identifier', 'relatedLink', 'scholarlyArticle', 'documentation', 'funding', 'reuseConditions', 'voucherSpecimen', 'checksum']]
+    ] : [
       ['Resource', ['schema', 'schemaVersion', 'proteome', 'annotation', 'version', 'sourceType', 'taxon', 'metadataAuthor', 'dateCreated']],
       ['Provenance and methods', ['derivedFrom', 'genomeReference', 'source', 'predictionSoftware', 'annotationSoftware', 'predictionProtocol', 'annotationProtocol', 'geneticCode', 'isoformPolicy', 'soVersion']],
       ['Reported statistics', ['sequenceStats', 'featureCounts', 'completeness']],
@@ -1139,7 +1358,7 @@
       var title = typeof key === 'number' ? 'Entry ' + (key + 1) : String(key).replace(/([a-z])([A-Z])/g, '$1 $2');
       title = title.charAt(0).toUpperCase() + title.slice(1);
       var description = node.description;
-      if (path === 'schema') description = 'Cite a pinned ' + activeType + ' release: ' + releasesFor(activeType).map(function (entry) { return entry.release + ' (schema ' + entry.declares + ')'; }).join(' or ') + ', or a fixed raw-tag alias of the same release. Other releases and raw-main are unavailable for this type.';
+      if (path === 'schema') description = 'Cite a pinned ' + activeType + ' release: ' + releasesFor(activeType).map(function (entry) { return entry.release + ' (schema ' + entry.declares + ')'; }).join(' or ') + ', or a fixed raw-tag alias of the same release. Other releases are unavailable for this type.' + (activeType === 'FHT' ? ' Shared raw-main selects this published FHT snapshot, never a future contract.' : ' Raw-main is unavailable for this type.') + '';
       if (path === 'schemaVersion') description = 'Set from the cited release; separate from your resource version.';
       if (key === 'relationship') description = 'Relationship to the parent file; choose from the released vocabulary.';
       if (path === 'checksum') description = 'Producer-supplied sha2-512/256 checksum. Checked structurally only; no file is read or verified.';
@@ -1183,7 +1402,12 @@
         list.appendChild(add); return list;
       }
       return scalarField(definition, function () { return parent[key] === undefined ? '' : parent[key]; }, function (value) {
-        parent[key] = value !== '' && (node.type === 'integer' || node.type === 'number') ? Number(value) : value;
+        var number = Number(value);
+        var mantissa = String(value).split(/[eE]/)[0];
+        var underflow = number === 0 && /[1-9]/.test(mantissa);
+        // Preserve unrepresentable input as text so validation refuses it rather
+        // than silently exporting zero after numeric underflow.
+        parent[key] = value !== '' && (node.type === 'integer' || node.type === 'number') && !underflow ? number : value;
       });
     }
     sections.forEach(function (section) {
@@ -1280,7 +1504,9 @@
     var record = prune(state, [], []);
     record = record && typeof record === 'object' ? record : {};
     var properties = (activeSnapshot() || {}).properties || {};
-    var seen = {};
+    // A Map, so names such as toString or __proto__ are not mistaken for
+    // keys already written by an earlier row.
+    var seen = new Map();
     extensionIssues = [];
     extensionRows().forEach(function (row, index) {
       var name = String(row.name || '');
@@ -1290,13 +1516,15 @@
           message: 'is a standard field name; extension fields never override one (rule R15), so edit the field above instead' });
         return;
       }
-      if (seen[name] !== undefined) {
+      if (seen.has(name)) {
         extensionIssues.push({ path: [name], draft: ['extension', index, 'name'], label: [name],
           message: 'is written by more than one extension row; keep one row per key' });
         return;
       }
-      seen[name] = index;
-      record[name] = row.value;
+      seen.set(name, index);
+      // Define rather than assign, so a __proto__ row stays an own key that
+      // validation reports instead of silently changing the record prototype.
+      Object.defineProperty(record, name, { value: row.value, enumerable: true, writable: true, configurable: true });
       recordPaths[JSON.stringify([name])] = [name];
     });
     return record;
@@ -1483,6 +1711,7 @@
     Promise.all(entries.map(function (entry) {
       return load(pathFor(entry, directory, development));
     })).then(function (loaded) {
+        loaded.forEach(function (schema) { checkSchemaReferences(schema, schema); });
         entries.forEach(function (entry, index) { snapshots[entry.snapshot] = loaded[index]; });
         document.getElementById('tb-profile').addEventListener('change', changeProfile);
         changeProfile();

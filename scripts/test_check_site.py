@@ -4,7 +4,8 @@ import unittest
 from check_site import (
     Page,
     feed_errors,
-    fhgm_draft_errors,
+    fhgm_native_errors,
+    mapping_page_errors,
     schema_reference_errors,
     sitemap_path_allowed,
     jsonld_container_errors,
@@ -77,6 +78,23 @@ class ReferenceChecks(unittest.TestCase):
     def test_valid_reference_passes(self):
         page = Page(REFERENCE)
         self.assertEqual(reference_errors('index.html', REFERENCE, page), [])
+
+    def test_reference_attribute_order_classes_and_quoting_do_not_hide_errors(self):
+        valid = REFERENCE.replace('class="reference" id="Wright2024"',
+                                  "id='Wright2024' class='extra reference'")
+        self.assertEqual(reference_errors('index.html', valid, Page(valid)), [])
+        bad = valid.replace('<meta itemprop="familyName" content="Wright">', '')
+        self.assertTrue(reference_errors('index.html', bad, Page(bad)))
+
+    def test_unclosed_reference_is_not_silently_skipped(self):
+        bad = REFERENCE[:-6]
+        self.assertTrue(any('unclosed' in e for e in reference_errors('index.html', bad, Page(bad))))
+
+    def test_all_missing_citation_bindings_are_not_an_empty_set_pass(self):
+        bad = REFERENCE
+        for attribute in ('data-cite-key', 'data-cite-output', 'data-cite-copy', 'data-cite-panel'):
+            bad = bad.replace(f' {attribute}="Wright2024"', '')
+        self.assertTrue(reference_errors('index.html', bad, Page(bad)))
 
     def test_missing_itemtype_is_reported(self):
         bad = REFERENCE.replace(' itemscope itemtype="https://schema.org/ScholarlyArticle"', '')
@@ -353,10 +371,11 @@ if __name__ == '__main__':
 
 class SitemapAllowListChecks(unittest.TestCase):
     def test_existing_and_new_routes_are_allowed(self):
-        for path in ('/', '/publications/', '/resources/', '/guide/', '/table-builder/',
+        for path in ('/', '/publications/', '/resources/', '/guide/', '/table-builder/', '/fhgm-builder/',
                      '/metadata-viewer/', '/specifications/', '/specifications/fhr/',
                      '/specifications/fht/', '/specifications/fhp/', '/specifications/fhgff3/',
-                     '/specifications/fhgm/'):
+                     '/specifications/fhgm/', '/mappings/', '/tools/', '/tools/r/',
+                     '/tools/javascript/', '/tools/java/', '/tools/julia/', '/language-libraries/'):
             with self.subTest(path=path):
                 self.assertTrue(sitemap_path_allowed(path))
 
@@ -377,7 +396,7 @@ def reference_fixture(page='fhr', schema_type='FHR', draft=False, alias=True,
     region = ('<div class="field-table" role="region" tabindex="0" aria-label="FHR top-level fields">'
               if focusable else '<div class="field-table">')
     notice = '<div class="spec-notice spec-notice--draft" role="note">Draft</div>' if draft else ''
-    alias_link = (f'<a href="https://w3id.org/fair-bioheaders/{page}/v0.6.0">schema</a>' if alias else '')
+    alias_link = (f'<a href="https://w3id.org/fair-bioheaders/{page}/' + ('v0.7.0' if page == 'fht' else 'v0.6.0') + '">schema</a>' if alias else '')
     return (
         f'{notice}{alias_link}'
         '<ul class="schema-links"><li><a href="https://github.com/FAIR-bioHeaders/'
@@ -426,16 +445,16 @@ class SchemaReferenceChecks(unittest.TestCase):
                                          reference_fixture(page='fhgff3', schema_type='FHGFF3', focusable=False))
         self.assertTrue(any('keyboard reachable' in error for error in errors))
 
-    def test_draft_page_without_notice_is_reported(self):
+    def test_released_fht_page_with_stale_draft_notice_is_reported(self):
         errors = schema_reference_errors('specifications/fht/index.html',
-                                         reference_fixture(page='fht', schema_type='FHT', draft=False))
-        self.assertTrue(any('draft notice' in error for error in errors))
+                                         reference_fixture(page='fht', schema_type='FHT', draft=True))
+        self.assertTrue(any('current draft notice' in error for error in errors))
 
-    def test_draft_page_may_not_claim_a_released_alias(self):
+    def test_fht_page_may_not_claim_a_release_without_fht(self):
         forged = reference_fixture(page='fht', schema_type='FHT', draft=True) + \
             '<a href="https://w3id.org/fair-bioheaders/fht/v0.6.0">released</a>'
         errors = schema_reference_errors('specifications/fht/index.html', forged)
-        self.assertTrue(any('alias that does not exist' in error for error in errors))
+        self.assertTrue(any('unsupported release alias' in error for error in errors))
 
     def test_released_page_must_link_its_fixed_url(self):
         errors = schema_reference_errors('specifications/fhr/index.html',
@@ -443,44 +462,169 @@ class SchemaReferenceChecks(unittest.TestCase):
         self.assertTrue(any('fixed release schema URL' in error for error in errors))
 
 
-def fhgm_fixture(notice=True, authority=True, alias=False, table=False):
-    parts = []
-    if notice:
-        parts.append('<div class="spec-notice spec-notice--draft" role="note">'
-                     'FHGM is a draft proposal, not a contract.</div>')
+def mapping_fixture(digest=None, disposition=True, withheld=True, version=True,
+                    authority=True, extra='', caption=True, scope=True, scroll=True):
+    """A minimal rendering of the /mappings/ page with one generated crosswalk table."""
+    import hashlib
+    from pathlib import Path
+    from check_site import MAPPING_INVENTORY, MAPPING_SNAPSHOTS
+    pinned = digest or hashlib.sha256((MAPPING_SNAPSHOTS / MAPPING_INVENTORY).read_bytes()).hexdigest()
+    parts = [f'<p class="reference-provenance" data-mapping-sha256="{pinned}">generated</p>']
+    if disposition:
+        parts.append('<td>Not projected by mapping v1</td>')
+    if withheld:
+        parts.append('<p>the label is withheld until a deterministic exporter ships</p>')
+    if version:
+        parts.append('<code>0.1.0-draft.1</code>')
     if authority:
         parts.append('<a href="https://github.com/FAIR-bioHeaders/FAIR-bioHeaders-Specification/'
-                     'blob/main/docs/FHGM.md">docs/FHGM.md</a>')
+                     'blob/1e6d692a/mappings/proposals/assembly-dcmi.yml">inventory</a>')
+    region_open = ('<div class="field-table" role="region" tabindex="0" aria-label="Crosswalk">'
+                   if scroll else '<div class="field-table">')
+    parts.append(region_open + '<table>'
+                 + ('<caption>Crosswalk</caption>' if caption else '')
+                 + '<thead><tr>' + ('<th scope="col">' if scope else '<th>') + 'Field</th></tr></thead>'
+                 '<tbody><tr><th scope="row">genome</th><td>value</td></tr></tbody></table></div>')
+    return ''.join(parts) + extra
+
+
+class MappingPageChecks(unittest.TestCase):
+    """The /mappings/ page renders the pinned v1 surface and never overstates it."""
+
+    def test_generated_crosswalk_renders_cleanly(self):
+        self.assertEqual(mapping_page_errors('mappings/index.html', mapping_fixture()), [])
+
+    def test_other_pages_are_not_checked(self):
+        self.assertEqual(mapping_page_errors('guide/index.html', '<p>Anything</p>'), [])
+        self.assertEqual(mapping_page_errors('specifications/fhr/index.html', mapping_fixture()), [])
+
+    def test_stale_pinned_digest_is_reported(self):
+        errors = mapping_page_errors('mappings/index.html', mapping_fixture(digest='0' * 64))
+        self.assertTrue(any('pinned' in error for error in errors), errors)
+
+    def test_lost_disposition_vocabulary_is_reported(self):
+        errors = mapping_page_errors('mappings/index.html', mapping_fixture(disposition=False))
+        self.assertTrue(any('disposition' in error for error in errors), errors)
+
+    def test_lost_withheld_label_notice_is_reported(self):
+        errors = mapping_page_errors('mappings/index.html', mapping_fixture(withheld=False))
+        self.assertTrue(any('withheld' in error for error in errors), errors)
+
+    def test_lost_profile_version_is_reported(self):
+        errors = mapping_page_errors('mappings/index.html', mapping_fixture(version=False))
+        self.assertTrue(any('profile version' in error for error in errors), errors)
+
+    def test_missing_upstream_link_is_reported(self):
+        errors = mapping_page_errors('mappings/index.html', mapping_fixture(authority=False))
+        self.assertTrue(any('upstream artifact' in error for error in errors), errors)
+
+    def test_shipped_runtime_exporter_does_not_grant_an_official_label(self):
+        text = mapping_fixture(extra='<p>Published0.13.1 ships the narrow export-dcmi CLI.</p>')
+        self.assertEqual(mapping_page_errors('mappings/index.html', text), [])
+
+    def test_official_label_claim_is_rejected(self):
+        for phrase in ('Official guidance from FAIR BioHeaders.',
+                       'this is an official mapping',
+                       'the field is unmappable',
+                       'this page exports a mapped file',
+                       'deposit-ready output is produced'):
+            with self.subTest(phrase=phrase):
+                errors = mapping_page_errors('mappings/index.html', mapping_fixture(extra=f'<p>{phrase}</p>'))
+                self.assertTrue(any('do not support' in error for error in errors), errors)
+
+    def test_table_markup_and_scroll_region_are_enforced(self):
+        self.assertTrue(mapping_page_errors('mappings/index.html', mapping_fixture(caption=False)))
+        self.assertTrue(mapping_page_errors('mappings/index.html', mapping_fixture(scope=False)))
+        self.assertTrue(mapping_page_errors('mappings/index.html', mapping_fixture(scroll=False)))
+
+
+def fhgm_fixture(notice=True, authority=True, alias=False, table=False, native_link=False, draft=False):
+    parts = []
+    if notice:
+        parts.append('<div class="spec-notice" role="note" data-fhgm-release="v0.8.0" '
+                     'data-fhgm-contract-version="0.1">Published native model contract.</div>')
+    if authority:
+        parts.append('<a href="https://github.com/FAIR-bioHeaders/FAIR-bioHeaders-Specification/'
+                     'blob/v0.8.0/model-contracts/fhgm/0.1/publication.json">publication.json</a>')
     if alias:
-        parts.append('<a href="https://w3id.org/fair-bioheaders/fhgm/v0.6.0">released alias</a>')
+        parts.append('<a href="https://w3id.org/fair-bioheaders/fhgm/v0.8.0">invented header alias</a>')
+    if native_link:
+        parts.append('<a href="https://w3id.org/fair-bioheaders/model-contracts/fhgm/0.1">pending alias</a>')
+    if draft:
+        parts.append('<div class="spec-notice--draft">Current draft</div>')
     if table:
-        parts.append('<div class="field-table" role="region" tabindex="0" aria-label="Fields">'
-                     '<table><caption>Fields</caption></table></div>')
+        parts.append('<div class="field-table"><table><caption>Fields</caption></table></div>')
     return ''.join(parts)
 
 
-class FhgmDraftPageChecks(unittest.TestCase):
-    """FHGM has no contract, so its page stays a draft overview and never a reference."""
+class FhgmNativePageChecks(unittest.TestCase):
+    """Native publication does not make a fifth header or activate an alias."""
 
-    def test_draft_overview_renders_cleanly(self):
-        self.assertEqual(fhgm_draft_errors('specifications/fhgm/index.html', fhgm_fixture()), [])
+    def test_native_overview_renders_cleanly(self):
+        self.assertEqual(fhgm_native_errors('specifications/fhgm/index.html', fhgm_fixture()), [])
 
     def test_other_pages_are_not_checked(self):
-        self.assertEqual(fhgm_draft_errors('specifications/fht/index.html', '<p>Anything</p>'), [])
-        self.assertEqual(fhgm_draft_errors('guide/index.html', fhgm_fixture(alias=True, table=True)), [])
+        self.assertEqual(fhgm_native_errors('specifications/fht/index.html', '<p>Anything</p>'), [])
+        self.assertEqual(fhgm_native_errors('guide/index.html', fhgm_fixture(alias=True, table=True)), [])
 
-    def test_missing_draft_notice_is_reported(self):
-        errors = fhgm_draft_errors('specifications/fhgm/index.html', fhgm_fixture(notice=False))
-        self.assertTrue(any('draft notice' in error for error in errors))
+    def test_missing_publication_notice_is_reported(self):
+        errors = fhgm_native_errors('specifications/fhgm/index.html', fhgm_fixture(notice=False))
+        self.assertTrue(any('published model/version notice' in error for error in errors))
 
-    def test_missing_authority_link_is_reported(self):
-        errors = fhgm_draft_errors('specifications/fhgm/index.html', fhgm_fixture(authority=False))
-        self.assertTrue(any('docs/FHGM.md' in error for error in errors))
+    def test_missing_immutable_authority_link_is_reported(self):
+        errors = fhgm_native_errors('specifications/fhgm/index.html', fhgm_fixture(authority=False))
+        self.assertTrue(any('publication.json authority' in error for error in errors))
 
-    def test_forged_release_alias_is_reported(self):
-        errors = fhgm_draft_errors('specifications/fhgm/index.html', fhgm_fixture(alias=True))
-        self.assertTrue(any('alias that does not exist' in error for error in errors))
+    def test_forged_header_alias_is_reported(self):
+        errors = fhgm_native_errors('specifications/fhgm/index.html', fhgm_fixture(alias=True))
+        self.assertTrue(any('invents an FHGM header alias' in error for error in errors))
 
-    def test_generated_field_reference_is_rejected(self):
-        errors = fhgm_draft_errors('specifications/fhgm/index.html', fhgm_fixture(table=True))
-        self.assertTrue(any('no contract to inventory' in error for error in errors))
+    def test_pending_native_alias_link_is_reported(self):
+        errors = fhgm_native_errors('specifications/fhgm/index.html', fhgm_fixture(native_link=True))
+        self.assertTrue(any('pending native alias as live' in error for error in errors))
+
+    def test_logical_identifier_without_network_claim_is_allowed(self):
+        text = fhgm_fixture() + '<code>https://w3id.org/fair-bioheaders/model-contracts/fhgm/0.1</code>'
+        self.assertEqual(fhgm_native_errors('specifications/fhgm/index.html', text), [])
+
+    def test_stale_current_draft_notice_is_reported(self):
+        errors = fhgm_native_errors('specifications/fhgm/index.html', fhgm_fixture(draft=True))
+        self.assertTrue(any('current draft notice' in error for error in errors))
+
+    def test_generated_header_inventory_is_rejected(self):
+        errors = fhgm_native_errors('specifications/fhgm/index.html', fhgm_fixture(table=True))
+        self.assertTrue(any('unrequested generated header inventory' in error for error in errors))
+
+
+if __name__ == '__main__':
+    unittest.main()
+
+
+class PublicationIdentityChecks(unittest.TestCase):
+    def test_highwire_jsonld_and_visible_doi_must_agree(self):
+        from check_site import publication_identity_errors
+        article = {'headline': 'Example', 'identifier': {'value': '10.1234/example'},
+                   'sameAs': 'https://doi.org/10.1234/example'}
+        text = ('<meta name="citation_title" content="Example">'
+                '<meta name="citation_doi" content="10.1234/example">'
+                '<a href="https://doi.org/10.1234/example">Paper</a>')
+        self.assertEqual(publication_identity_errors(article, Page(text), 'paper'), [])
+        for old, new in [('content="Example"', 'content="Other"'),
+                         ('content="10.1234/example"', 'content="10.1234/other"'),
+                         ('href="https://doi.org/10.1234/example"', 'href="https://doi.org/10.1234/other"')]:
+            with self.subTest(old=old):
+                self.assertTrue(publication_identity_errors(article, Page(text.replace(old, new)), 'paper'))
+        article['identifier']['value'] = 'not-a-doi'
+        self.assertTrue(publication_identity_errors(article, Page(text), 'paper'))
+
+
+class SitemapCompletenessChecks(unittest.TestCase):
+    def test_both_allowlists_agree_and_offline_requires_every_adopted_route(self):
+        from check_site import INDEXABLE_PAGES, ORIGIN, sitemap_route_errors
+        from check_deployed import INDEXABLE
+        self.assertEqual(set(INDEXABLE_PAGES), set(INDEXABLE))
+        complete = [ORIGIN + route for route in INDEXABLE_PAGES]
+        self.assertEqual(sitemap_route_errors(complete), [])
+        missing = [url for url in complete if not url.endswith('/tools/julia/')]
+        self.assertTrue(any('/tools/julia/' in e for e in sitemap_route_errors(missing)))
+        self.assertTrue(any('outside' in e for e in sitemap_route_errors(complete + ['https://evil.test/'])))

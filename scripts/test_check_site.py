@@ -356,7 +356,7 @@ class SitemapAllowListChecks(unittest.TestCase):
         for path in ('/', '/publications/', '/resources/', '/guide/', '/table-builder/',
                      '/metadata-viewer/', '/specifications/', '/specifications/fhr/',
                      '/specifications/fht/', '/specifications/fhp/', '/specifications/fhgff3/',
-                     '/specifications/fhgm/'):
+                     '/specifications/fhgm/', '/support/'):
             with self.subTest(path=path):
                 self.assertTrue(sitemap_path_allowed(path))
 

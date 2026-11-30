@@ -16,7 +16,7 @@ ORIGIN = 'https://fhref.org'
 INDEXABLE_PAGES = ('/', '/publications/', '/resources/', '/guide/', '/table-builder/',
                    '/metadata-viewer/', '/specifications/', '/specifications/fhr/',
                    '/specifications/fht/', '/specifications/fhp/', '/specifications/fhgff3/',
-                   '/specifications/fhgm/')
+                   '/specifications/fhgm/', '/support/')
 INDEXABLE_PREFIXES = ('/publication/',)
 # The four header-type reference pages, each pinned to one schema snapshot.
 SCHEMA_PAGES = {

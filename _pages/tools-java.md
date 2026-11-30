@@ -1,11 +1,29 @@
 ---
 layout: single
-title: "Java tools"
+title: "Java tools — archived"
 permalink: /tools/java/
-excerpt: "Set up and use the native Java source library for FAIR BioHeaders."
+excerpt: "Archived: the FAIR bioHeaders Java implementation is retained for historical reference and is no longer actively developed or supported."
 ---
 
-## Setup
+**Archived: the FAIR bioHeaders Java implementation is no longer actively developed or supported. This page is retained for historical reference.**
+
+The Java implementation is historical reference, not an active Rust binding target.
+Existing releases, source, identifiers and license notices remain available with
+their historical meaning. For current language options, see
+[Language libraries](/language-libraries/); check each repository's own
+supported operations and contract coverage before choosing a replacement.
+
+## Archived source
+
+- Archived repository: [FAIR-bioHeaders/FAIR-bioHeaders-Tools-Java](https://github.com/FAIR-bioHeaders/FAIR-bioHeaders-Tools-Java)
+- Tested source revision documented below: `379facafef1356e42d6a1e567453db648a1287ab`
+- Status: archived; no ongoing development, no planned Rust binding, and no upcoming Java releases.
+
+## Historical setup (archived implementation)
+
+The commands below describe the archived Java source build as it was documented.
+They are retained for historical reference and do not promise current
+compatibility with newer specifications, toolchains, or dependencies.
 
 Use JDK 17 or later. The committed Maven wrapper resolves the dependencies.
 Build from this source revision; the source version is `0.1.0-SNAPSHOT`.
@@ -28,7 +46,7 @@ Keep `target/lib/` alongside the jar when moving it: the jar manifest references
 those runtime dependencies. This is a source-build workflow, not a Maven Central
 coordinate or publication claim.
 
-## Read and inspect results
+## Historical read and inspect example (archived implementation)
 
 In a Java application with the built library and dependencies on its classpath:
 
@@ -52,7 +70,7 @@ against decompressed file bytes. This library verifies existing headers rather
 than writing them. Its optional pinned draft/model lane is distinct from
 released support and from GFF3 feature/biology validation.
 
-## Support and further reading
+## Historical support scope
 
 The library API example was exercised against the packaged jar and its adjacent
 dependencies: valid plain and gzip files passed, and a modified sequence failed
@@ -62,11 +80,13 @@ This guide records source commit `379facafef1356e42d6a1e567453db648a1287ab` (tes
 The build's released header set is FHR 2.1, FHP 1.2 and FHGFF3 1.2 from shared
 v0.6.0. FHT and FHGM recognition at this pin is an explicit historical draft
 lane, not support for the subsequently published v0.7.0/v0.8.0 contracts.
+New specification or toolkit releases do not silently update archived Java support.
 Use the [pinned README](https://github.com/FAIR-bioHeaders/FAIR-bioHeaders-Tools-Java/tree/379facafef1356e42d6a1e567453db648a1287ab/README.md) and
 [capability documentation](https://github.com/FAIR-bioHeaders/FAIR-bioHeaders-Tools-Java/tree/379facafef1356e42d6a1e567453db648a1287ab/docs/) for detailed limits and API guidance.
-Current development may have advanced; inspect changes before updating a pin.
+The repository is archived; no further development is planned.
 
-These are starting commands and API examples, not a claim that a new registry
+These are historical commands and API examples, not a claim that a new registry
 artifact was published. Keep file/schema/parent/model verdicts separate and
-never interpret a missing layer as verified. See [all tools](/tools/) and
+never interpret a missing layer as verified. See [all tools](/tools/),
+[Language libraries](/language-libraries/), and
 [the browser lesson](/metadata-viewer/) for other workflows.

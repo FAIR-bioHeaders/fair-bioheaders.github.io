@@ -7,7 +7,7 @@ excerpt: "Choose a FAIR BioHeaders header, find a language library and follow a 
 FAIR BioHeaders keeps metadata with the biological files it describes. FH* is
 the family name; each header type describes a different kind of data.
 Choose a type below, then use the [Language libraries page](/language-libraries/)
-to find setup instructions and APIs for Python, R, JavaScript, Java or Julia.
+to find setup instructions and APIs for the active languages — Python, R, JavaScript or Julia — plus the archived Java historical reference.
 
 ## Choose a header
 

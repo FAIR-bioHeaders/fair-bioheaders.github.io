@@ -5,7 +5,7 @@ permalink: /tools/
 excerpt: "Choose a CLI, native library or local browser tool for FAIR BioHeaders."
 ---
 
-Working in Python, R, JavaScript, Java or Julia? Start with the
+Working in Python, R, JavaScript, Java (archived) or Julia? Start with the
 [Language libraries page](/language-libraries/) for setup, APIs and support limits.
 
 Choose the tool for the operation you need. A published contract does not mean
@@ -17,7 +17,7 @@ before interpreting a result or enabling a draft lane.
 | Python toolkit | [Install and use the reference implementation](https://github.com/FAIR-bioHeaders/FAIR-bioHeaders-Tools#readme) | File headers, conversion, writing and validation; published 0.13.1 includes normal FHT support |
 | R | [R setup and reading](/tools/r/) | Native source package for reading, checksums and cited-contract validation |
 | Node.js | [JavaScript setup and reading](/tools/javascript/) | Native Node reader, verification and stripping |
-| Java | [Java setup and reading](/tools/java/) | Native JVM library and verification CLI |
+| Java — archived | [Java setup and reading (archived)](/tools/java/) | Historical JVM library and verification CLI; no longer actively developed or supported |
 | Julia | [Julia setup and reading](/tools/julia/) | Native source package for reading and verification |
 | Browser | [Table builder](/table-builder/) | Prepare typed metadata and download HTML/YAML; structural checks only |
 | Browser lesson | [JavaScript metadata examples](/metadata-viewer/) | Read, query, edit and display authored JSON/HTML metadata; independent of the Node package |
@@ -45,8 +45,11 @@ from its metadata header.
 
 ## Before choosing a native library
 
-The native-language guides linked above describe pinned **source builds**, not registry
-installation or a release announcement. Each keeps its own supported contract
-set; they do not acquire the Python toolkit's FHT support automatically.
+The active R, Node.js and Julia guides linked above describe pinned **source builds**, not registry
+installation or a release announcement. The Java guide is an archived historical
+reference and is no longer actively developed or supported. Each library keeps
+its own supported contract set; they do not acquire the Python toolkit's FHT
+support automatically. New specification or toolkit releases do not silently
+update archived Java support.
 See the [contract reference](/specifications/), [usage guide](/guide/) and
 [citation guidance](/resources/) for shared concepts.

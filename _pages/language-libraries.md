@@ -1,7 +1,7 @@
 ---
 title: "Language libraries"
 permalink: /language-libraries/
-excerpt: "Choose a FAIR BioHeaders library for Python, R, JavaScript, Java or Julia, then follow its setup and API guide."
+excerpt: "Choose an active FAIR BioHeaders library for Python, R, JavaScript or Julia, then follow its setup and API guide; the Java implementation is an archived historical reference."
 ---
 
 Use FAIR BioHeaders from the language you already work in. Start with a guide

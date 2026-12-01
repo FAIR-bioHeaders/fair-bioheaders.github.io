@@ -21,13 +21,23 @@ that publication consequence.
 | Plan future fresh Jekyll/rendered-site, relevant existing checker/link/unit/browser/accessibility and deployed smoke evidence according to live repo guidance. Wrapper-native acceptance supplied by wrapper projects. | Planned. | Validation plan below. | Repo CI/toolchain. |
 | Define staged documentation versus release-announcement updates and separate human merge/Pages publication gate. | Planned. | Gate section below. | Human authorization for Pages publication. |
 
-## Inventory snapshot (2026-11-30)
+## Inventory snapshot (2026-11-30, verified paths)
 
-- Navigation/data: `_data/navigation.yml`, `_includes/`, `_layouts/`.
-- Pages: `_pages/about.md`, `guide.md`, `resources.md`, `publications.md`, `specifications.md` area, `metadata-viewer.md`, `table-builder.md`, support page, and `language-libraries.md` (`/language-libraries/`, currently in nav/resources).
-- Docs (excluded from Jekyll build per `_config.yml`): `docs/` contains design/maintenance/schema-reference notes.
-- Checks/scripts: `scripts/` includes site/check/test utilities; package.json/playwright present.
-- Gaps/risks: `language-libraries.md` already carries live public claims (e.g. Python "Published `fair-bioheaders` 0.13.1..." and R/JS/Julia install/source states) that future Rust-core/wrapper updates must govern carefully; resources/guide also contain tooling references needing split wording.
+| Surface | Current path / claim | Proposed change / preserve | Owner / handoff | Gate |
+| --- | --- | --- | --- | --- |
+| Language-library hub | `_pages/language-libraries.md` (`/language-libraries/`, in nav). Live claims include Python published `fair-bioheaders` 0.13.1/PyPI, R/Node/Julia pinned source-install guidance, Java archived. | Preserve URL; update only with verified registry/docs evidence; keep Rust-core/wrapper split and JS-independent identity explicit. | Website #80 impl PR; coordinate with #14/Tools #211. | Pages publication authorization before merge. |
+| Python setup/API guide | `_pages/tools.md`. Currently documents PyPI install (`fair-bioheaders==0.13.1`) and CLI workflow. | Preserve URL; split Tools Rust core vs Tools-Python app/binding as evidence lands; no unverified new registry claims. | Tools-Python #3/#4, website #80. | Release evidence for registry claims. |
+| R setup/API guide | `_pages/tools-r.md`. Pinned source-install commit; not registry release. | Preserve URL; add CRAN/docs links only after verified publication. | Tools-R #30/#31. | CRAN/publication evidence. |
+| Julia setup/API guide | `_pages/tools-julia.md`. Pinned source install; Julia 1.12+ floor; not General release. | Preserve URL; add General/docs links only after verified publication. | Tools-Julia #22/#23. | General/publication evidence. |
+| Node.js guide | `_pages/tools-javascript.md`. Independent JS implementation. | Preserve JS-independent wording; do not present as Rust backend. | JS repo maintainers. | Evidence for any new claim. |
+| Java archived guide | `_pages/tools-java.md`. Archived historical reference. | Preserve archived status. | Maintainers. | No unarchive. |
+| Perl setup/API guide | **Gap:** no `_pages/tools-perl.md`. Perl appears in language-libraries hub text. | Create only with verified POD/source/install evidence; otherwise keep gap documented. | Tools-Perl #3/#4. | Verified docs/publication evidence. |
+| Workflow recipes/examples | `_pages/guide.md` (choose header, current FHR-only workflow, install/combine/verify/convert, checks/versions/FAQ). | Preserve working verified commands; label source/development vs released; no silent repin. | Website #80 + Tools-Python docs. | Command/evidence verification. |
+| llms/agent surfaces | `llms.txt` (repo root). | Keep role/surface descriptions consistent with Rust-core/wrapper split and registry-gate wording. | Website #80 / #14 coordination. | Same publication gate as site changes. |
+| Specs/resources/nav | `_pages/specifications/index.md`, `_pages/resources.md`, `_data/navigation.yml`, `_includes/`, `_layouts/`. | Preserve public URLs/citation titles; update links only with verified evidence. | Website #80. | Pages publication authorization. |
+| Docs/check infra | `docs/` (excluded by `_config.yml`), `scripts/`, `package.json`, `playwright.config.mjs`. | Use for validation; no claim that source checks equal deployed evidence. | Repo maintainers. | CI/toolchain. |
+
+Gaps/risks: live public registry/install claims already exist (especially Python 0.13.1) and must not be broadened into Rust-wrapper parity claims without evidence. Perl has no dedicated setup/API page. `llms.txt` and guide/tool pages must stay consistent with #14/Tools #211.
 
 ## Role/wording map
 

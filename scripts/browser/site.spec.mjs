@@ -275,7 +275,10 @@ test.describe('Dimensions citation badge', () => {
             a.setAttribute('aria-label', '5 total citations on Dimensions.');
             a.textContent = '5 Total citations 5 Recent citations n/a Field Citation Ratio n/a Relative Citation Ratio';
             host.appendChild(a);
-            setTimeout(() => a.setAttribute('aria-label', '5 total citations on Dimensions.'), 50);
+            setTimeout(() => {
+              a.setAttribute('aria-label', '5 total citations on Dimensions.');
+              a.dataset.vendorReset = 'done';
+            }, 50);
           })();`,
         });
       }
@@ -288,6 +291,7 @@ test.describe('Dimensions citation badge', () => {
     });
 
     await openPage(page, '/publications/');
+    await expect(page.locator('a.__dimensions_Link')).toHaveAttribute('data-vendor-reset', 'done');
     await page.waitForFunction(() => {
       function visibleText(node) {
         if (!node) return '';

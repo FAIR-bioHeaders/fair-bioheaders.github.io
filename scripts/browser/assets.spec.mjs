@@ -12,6 +12,14 @@ const DIMENSIONS = [
 ];
 const PUBLICATION = '/publication/2024-05-31-FAIR-Header-Reference-genome--a-TRUSTworthy-standard-number1';
 
+function isDimensionsAsset(url) {
+  if (DIMENSIONS.includes(url)) return true;
+  const parsed = new URL(url);
+  return parsed.origin === 'https://badge.dimensions.ai' && parsed.pathname === '/badge' &&
+    [...parsed.searchParams.keys()].length === 1 &&
+    /^[\d,.?]+$/.test(parsed.searchParams.get('count') || '');
+}
+
 test('only badge pages request the documented Dimensions assets', async ({ page }) => {
   let external = [];
   page.on('request', (request) => {
@@ -24,10 +32,20 @@ test('only badge pages request the documented Dimensions assets', async ({ page 
     await page.waitForLoadState('networkidle');
     if (['/publications/', '/resources/', PUBLICATION].includes(path)) {
       expect(external).toContain(DIMENSIONS[0]);
-      expect(external.filter(url => !DIMENSIONS.includes(url))).toEqual([]);
+      expect(external.filter(url => !isDimensionsAsset(url))).toEqual([]);
     } else {
       expect(external).toEqual([]);
     }
+  }
+});
+
+test('Dimensions network allowlist is limited to badge assets', async () => {
+  for (const url of [...DIMENSIONS, 'https://badge.dimensions.ai/badge?count=1,234']) {
+    expect(isDimensionsAsset(url)).toBe(true);
+  }
+  for (const url of ['https://badge.dimensions.ai/other', 'https://badge.dimensions.ai/badge?count=1&extra=2',
+    'https://metrics-api.dimensions.ai/doi/other', 'https://example.com/badge?count=1']) {
+    expect(isDimensionsAsset(url)).toBe(false);
   }
 });
 

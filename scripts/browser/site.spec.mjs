@@ -183,7 +183,7 @@ test.describe('accessibility', () => {
             const label = link.getAttribute('aria-label') || '';
             return !visible || label === visible;
           });
-        }, { timeout: 5000 }).catch(() => {});
+        }, null, { timeout: 5000 }).catch(() => {});
         const results = await new AxeBuilder({ page }).analyze();
         expect(results.violations).toEqual([]);
       });

@@ -1,21 +1,70 @@
 import { test, expect } from '@playwright/test';
+import AxeBuilder from '@axe-core/playwright';
 
-// Ordinary pages must load only local assets. A page that opts into math may
-// load the documented pinned MathJax script (and its own dynamic components,
-// which are not covered by the entry-script SRI).
+// Ordinary pages load local assets except for the documented Dimensions badge.
+// A page that opts into math may load the pinned MathJax script.
 const MATHJAX = 'cdn.jsdelivr.net/npm/mathjax@3.2.2/es5/tex-mml-chtml.js';
+const DIMENSIONS = [
+  'https://badge.dimensions.ai/static/ai/badge.js',
+  'https://badge.dimensions.ai/config.json',
+  'https://badge.dimensions.ai/badge.css',
+  'https://metrics-api.dimensions.ai/doi/10.1093/bib/bbae122'
+];
+const PUBLICATION = '/publication/2024-05-31-FAIR-Header-Reference-genome--a-TRUSTworthy-standard-number1';
 
-test('ordinary pages request only local assets', async ({ page }) => {
-  const external = [];
+test('only badge pages request the documented Dimensions assets', async ({ page }) => {
+  let external = [];
   page.on('request', (request) => {
     const url = request.url();
     if (!url.startsWith('http://127.0.0.1:4000/')) external.push(url);
   });
-  for (const path of ['/', '/publications/', '/guide/', '/resources/', '/table-builder/']) {
+  for (const path of ['/', '/publications/', '/guide/', '/resources/', '/table-builder/', PUBLICATION]) {
+    external = [];
     await page.goto(path);
     await page.waitForLoadState('networkidle');
+    if (['/publications/', '/resources/', PUBLICATION].includes(path)) {
+      expect(external).toContain(DIMENSIONS[0]);
+      expect(external.filter(url => !DIMENSIONS.includes(url))).toEqual([]);
+    } else {
+      expect(external).toEqual([]);
+    }
   }
-  expect(external).toEqual([]);
+});
+
+test('Dimensions badge retains a fallback and labels its generated legend', async ({ page }) => {
+  test.setTimeout(120000);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.route(DIMENSIONS[0], route => route.fulfill({
+    contentType: 'application/javascript',
+    body: `setTimeout(() => {
+      const badge = document.querySelector('.__dimensions_badge_embed__');
+      badge.innerHTML = '<a class="__dimensions_Link" href="https://badge.dimensions.ai/details/doi/10.1093/bib/bbae122" aria-label="5 total citations on Dimensions."><span>5</span> citations on Dimensions</a>';
+    }, 50);`
+  }));
+  for (const path of ['/publications/', '/resources/', PUBLICATION]) {
+    await page.goto(path);
+    await page.evaluate(async () => {
+      await document.fonts.load('400 16px "Public Sans"');
+      await document.fonts.ready;
+    });
+    const link = page.locator('.__dimensions_Link');
+    await expect(link).toHaveAccessibleName('5 citations on Dimensions 5 total citations on Dimensions.');
+    expect((await new AxeBuilder({ page }).include('.__dimensions_badge_embed__').analyze()).violations).toEqual([]);
+    await link.evaluate(node => {
+      node.setAttribute('aria-label', '6 total citations on Dimensions.');
+      node.querySelector('span').textContent = '6';
+    });
+    await expect(link).toHaveAccessibleName('6 citations on Dimensions 6 total citations on Dimensions.');
+  }
+});
+
+test('Dimensions text link remains available when the widget cannot load', async ({ page }) => {
+  await page.route(DIMENSIONS[0], route => route.abort());
+  await page.goto('/publications/');
+  const fallback = page.locator('.__dimensions_badge_embed__ a');
+  await expect(fallback).toBeVisible();
+  await expect(fallback).toHaveAttribute('href', 'https://badge.dimensions.ai/details/doi/10.1093/bib/bbae122');
+  await expect(fallback).toHaveAccessibleName(/View Dimensions citation data/);
 });
 
 test('the bundled fonts load from the site', async ({ page }) => {

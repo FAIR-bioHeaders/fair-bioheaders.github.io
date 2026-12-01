@@ -376,6 +376,17 @@ html[data-theme="dark"] {
 
   a { overflow-wrap: anywhere; }
 }
+.reference__dimensions {
+  display: inline-flex;
+  align-items: center;
+  margin-left: .5em;
+  vertical-align: middle;
+
+  .__dimensions_badge_embed__ {
+    display: inline-flex;
+    align-items: center;
+  }
+}
 %cite-control {
   padding: .15em .6em;
   border: 1.5px solid var(--brand-orange);

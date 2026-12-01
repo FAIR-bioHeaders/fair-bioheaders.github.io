@@ -1,4 +1,80 @@
 <script src="{{ base_path }}/assets/js/main.min.js"></script>
+{% comment %}Dimensions badge loader: cite_key covers single-publication pages; explicit URLs cover pages that include the reference via reference.html.{% endcomment %}
+{% if page.cite_key == 'Wright2024' or page.url == '/publications/' or page.url == '/resources/' %}
+<script>
+  (function () {
+    function normalizeText(text) {
+      return text.replace(/\s+/g, ' ').trim();
+    }
+    function visibleText(node) {
+      if (!node) return '';
+      if (node.nodeType === 3) return node.textContent || '';
+      if (node.nodeType !== 1) return '';
+      var el = node;
+      var style = window.getComputedStyle(el);
+      if (style.display === 'none' || style.visibility === 'hidden' || el.getAttribute('aria-hidden') === 'true') return '';
+      var text = '';
+      for (var i = 0; i < el.childNodes.length; i++) text += visibleText(el.childNodes[i]);
+      return text;
+    }
+    function fixDimensionsBadgeLinks(root) {
+      var scope = root && root.querySelectorAll ? root : document;
+      var links = scope.querySelectorAll ? scope.querySelectorAll('a.__dimensions_Link') : [];
+      if (scope.matches && scope.matches('a.__dimensions_Link')) links = [scope];
+      for (var i = 0; i < links.length; i++) {
+        var link = links[i];
+        if (!link.__fhrDimensionsPatched) {
+          var originalSetAttribute = link.setAttribute;
+          link.setAttribute = function (name, value) {
+            originalSetAttribute.call(this, name, value);
+            if (name === 'aria-label') {
+              var visible = normalizeText(visibleText(this));
+              if (visible && this.getAttribute('aria-label') !== visible) {
+                originalSetAttribute.call(this, 'aria-label', visible);
+              }
+            }
+          };
+          link.__fhrDimensionsPatched = true;
+        }
+        var visible = normalizeText(visibleText(link));
+        if (!visible) continue;
+        var current = link.getAttribute('aria-label');
+        if (current !== visible) link.setAttribute('aria-label', visible);
+      }
+    }
+    function scheduleFixes() {
+      fixDimensionsBadgeLinks(document);
+      if (typeof requestAnimationFrame === 'function') {
+        requestAnimationFrame(function () { fixDimensionsBadgeLinks(document); });
+        requestAnimationFrame(function () { requestAnimationFrame(function () { fixDimensionsBadgeLinks(document); }); });
+      }
+      setTimeout(function () { fixDimensionsBadgeLinks(document); }, 250);
+      setTimeout(function () { fixDimensionsBadgeLinks(document); }, 1000);
+      setTimeout(function () { fixDimensionsBadgeLinks(document); }, 3000);
+    }
+    if (typeof MutationObserver !== 'undefined') {
+      var observer = new MutationObserver(function (mutations) {
+        for (var i = 0; i < mutations.length; i++) {
+          var m = mutations[i];
+          if (m.type === 'childList') {
+            for (var j = 0; j < m.addedNodes.length; j++) fixDimensionsBadgeLinks(m.addedNodes[j]);
+          } else if (m.type === 'attributes') {
+            fixDimensionsBadgeLinks(m.target);
+          }
+        }
+      });
+      observer.observe(document.documentElement, { childList: true, subtree: true, attributes: true, attributeFilter: ['aria-label'] });
+    }
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', scheduleFixes);
+    } else {
+      scheduleFixes();
+    }
+    window.addEventListener('load', scheduleFixes);
+  })();
+</script>
+<script async src="https://badge.dimensions.ai/static/ai/badge.js" charset="utf-8"></script>
+{% endif %}
 
 {% include analytics.html %}
 {% include /comments-providers/scripts.html %}

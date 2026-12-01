@@ -91,15 +91,56 @@ test.describe('keyboard and theme', () => {
   });
 
   test('no console errors on load', async ({ page }) => {
+    test.setTimeout(60000);
     const errors = [];
+    const ignoredDimensionsCors = (text) =>
+      /^XMLHttpRequest cannot load https:\/\/metrics-api\.dimensions\.ai\/doi\/10\.1093\/bib\/bbae122 due to access control checks\.$/.test(text) ||
+      /^XMLHttpRequest cannot load http:\s*\/{0,2}127\.0\.0\.1:4000\/doi\/10\.1093\/bib\/bbae122 due to access control checks\.$/.test(text);
     page.on('console', (message) => {
-      if (message.type() === 'error') errors.push(message.text());
+      if (message.type() === 'error') {
+        const text = message.text();
+        if (!ignoredDimensionsCors(text)) errors.push(text);
+      }
     });
-    page.on('pageerror', (error) => errors.push(String(error)));
+    page.on('pageerror', (error) => {
+      const text = String(error);
+      if (!ignoredDimensionsCors(text)) errors.push(text);
+    });
     for (const path of PAGES) {
       await openPage(page, path);
     }
     expect(errors).toEqual([]);
+  });
+
+  test('Dimensions console CORS allowlist stays narrow', async ({ page }) => {
+    const errors = [];
+    const pageerrors = [];
+    const ignoredDimensionsConsoleCors = (text) =>
+      /^XMLHttpRequest cannot load https:\/\/metrics-api\.dimensions\.ai\/doi\/10\.1093\/bib\/bbae122 due to access control checks\.$/.test(text) ||
+      /^XMLHttpRequest cannot load http:\s*\/{0,2}127\.0\.0\.1:4000\/doi\/10\.1093\/bib\/bbae122 due to access control checks\.$/.test(text);
+    page.on('console', (message) => {
+      if (message.type() === 'error') {
+        const text = message.text();
+        if (!ignoredDimensionsConsoleCors(text)) errors.push(text);
+      }
+    });
+    page.on('pageerror', (error) => pageerrors.push(String(error)));
+
+    await openPage(page, '/');
+    await page.evaluate(() => {
+      console.error('TypeError rendering https://metrics-api.dimensions.ai/doi/10.1093/bib/bbae122');
+      console.error('XMLHttpRequest cannot load http://evil.example/doi/10.1093/bib/bbae122 due to access control checks.');
+      console.error('XMLHttpRequest cannot load https://metrics-api.dimensions.ai/doi/10.1093/bib/bbae122 due to access control checks.');
+      console.error('XMLHttpRequest cannot load http://127.0.0.1:4000/doi/10.1093/bib/bbae122 due to access control checks.');
+      setTimeout(() => { throw new Error('TypeError rendering https://metrics-api.dimensions.ai/doi/10.1093/bib/bbae122'); }, 0);
+    });
+    await page.waitForTimeout(200);
+
+    expect(errors).toEqual([
+      'TypeError rendering https://metrics-api.dimensions.ai/doi/10.1093/bib/bbae122',
+      'XMLHttpRequest cannot load http://evil.example/doi/10.1093/bib/bbae122 due to access control checks.',
+    ]);
+    expect(pageerrors.some((text) => text.includes('TypeError rendering https://metrics-api.dimensions.ai/doi/10.1093/bib/bbae122'))).toBe(true);
   });
 });
 
@@ -162,6 +203,25 @@ test.describe('accessibility', () => {
         // The existing ready handler makes code scrollers keyboard reachable.
         await page.waitForFunction(() => [...document.querySelectorAll(".highlight pre")]
           .every(pre => pre.tabIndex >= 0));
+        await page.waitForFunction(() => {
+          function visibleText(node) {
+            if (!node) return '';
+            if (node.nodeType === 3) return node.textContent || '';
+            if (node.nodeType !== 1) return '';
+            const style = window.getComputedStyle(node);
+            if (style.display === 'none' || style.visibility === 'hidden' || node.getAttribute('aria-hidden') === 'true') return '';
+            let text = '';
+            for (const child of node.childNodes) text += visibleText(child);
+            return text;
+          }
+          const links = document.querySelectorAll('a.__dimensions_Link');
+          if (!links.length) return !document.querySelector('.__dimensions_badge_embed__');
+          return Array.from(links).every((link) => {
+            const visible = visibleText(link).replace(/\s+/g, ' ').trim();
+            const label = link.getAttribute('aria-label') || '';
+            return !visible || label === visible;
+          });
+        }, undefined, { timeout: 5000 });
         const results = await new AxeBuilder({ page }).analyze();
         expect(results.violations).toEqual([]);
       });
@@ -185,3 +245,124 @@ for (const [language, revision] of Object.entries({
     await expect(content.locator('a[href="/metadata-viewer/"]')).toBeVisible();
   });
 }
+
+test.describe('Dimensions citation badge', () => {
+  const BADGE_PAGES = [
+    '/publications/',
+    '/publication/2024-05-31-FAIR-Header-Reference-genome--a-TRUSTworthy-standard-number1',
+    '/resources/',
+  ];
+
+  for (const path of BADGE_PAGES) {
+    test(`renders one accessible badge and one loader on ${path}`, async ({ page }) => {
+      await openPage(page, path);
+      await expect(page.locator('script[src="https://badge.dimensions.ai/static/ai/badge.js"]')).toHaveCount(1);
+      await expect(page.locator('.__dimensions_badge_embed__')).toHaveCount(1);
+      const link = page.locator('a.__dimensions_Link').first();
+      await expect(link).toBeVisible({ timeout: 15000 });
+      await page.waitForFunction(() => {
+        function visibleText(node) {
+          if (!node) return '';
+          if (node.nodeType === 3) return node.textContent || '';
+          if (node.nodeType !== 1) return '';
+          const style = window.getComputedStyle(node);
+          if (style.display === 'none' || style.visibility === 'hidden' || node.getAttribute('aria-hidden') === 'true') return '';
+          let text = '';
+          for (const child of node.childNodes) text += visibleText(child);
+          return text;
+        }
+        const link = document.querySelector('a.__dimensions_Link');
+        if (!link) return false;
+        const visible = visibleText(link).replace(/\s+/g, ' ').trim();
+        const label = link.getAttribute('aria-label') || '';
+        return visible.length > 0 && label === visible;
+      }, undefined, { timeout: 15000 });
+      const accessible = await link.evaluate((el) => {
+        function visibleText(node) {
+          if (!node) return '';
+          if (node.nodeType === 3) return node.textContent || '';
+          if (node.nodeType !== 1) return '';
+          const style = window.getComputedStyle(node);
+          if (style.display === 'none' || style.visibility === 'hidden' || node.getAttribute('aria-hidden') === 'true') return '';
+          let text = '';
+          for (const child of node.childNodes) text += visibleText(child);
+          return text;
+        }
+        return {
+          visible: visibleText(el).replace(/\s+/g, ' ').trim(),
+          label: el.getAttribute('aria-label') || '',
+        };
+      });
+      expect(accessible.visible.length).toBeGreaterThan(0);
+      expect(accessible.label).toBe(accessible.visible);
+    });
+  }
+
+  test('normalizes vendor badge accessible name after async widget installation', async ({ page }) => {
+    await page.route('https://badge.dimensions.ai/**', async (route) => {
+      const url = route.request().url();
+      if (url.endsWith('/static/ai/badge.js')) {
+        return route.fulfill({
+          contentType: 'application/javascript',
+          body: `(() => {
+            const host = document.querySelector('.__dimensions_badge_embed__');
+            if (!host) return;
+            const a = document.createElement('a');
+            a.className = '__dimensions_Link';
+            a.href = 'https://badge.dimensions.ai/details/doi/10.1093/bib/bbae122';
+            a.setAttribute('aria-label', '5 total citations on Dimensions.');
+            a.textContent = '5 Total citations 5 Recent citations n/a Field Citation Ratio n/a Relative Citation Ratio';
+            host.appendChild(a);
+            setTimeout(() => {
+              a.setAttribute('aria-label', '5 total citations on Dimensions.');
+              a.dataset.vendorReset = 'done';
+            }, 50);
+          })();`,
+        });
+      }
+      if (url.endsWith('/config.json')) return route.fulfill({ contentType: 'application/json', body: '{}' });
+      if (url.endsWith('/badge.css')) return route.fulfill({ contentType: 'text/css', body: '' });
+      return route.fulfill({ status: 204, body: '' });
+    });
+    await page.route('https://metrics-api.dimensions.ai/**', async (route) => {
+      await route.fulfill({ contentType: 'application/json', body: '{"total":5}' });
+    });
+
+    await openPage(page, '/publications/');
+    await expect(page.locator('a.__dimensions_Link')).toHaveAttribute('data-vendor-reset', 'done');
+    await page.waitForFunction(() => {
+      function visibleText(node) {
+        if (!node) return '';
+        if (node.nodeType === 3) return node.textContent || '';
+        if (node.nodeType !== 1) return '';
+        const style = window.getComputedStyle(node);
+        if (style.display === 'none' || style.visibility === 'hidden' || node.getAttribute('aria-hidden') === 'true') return '';
+        let text = '';
+        for (const child of node.childNodes) text += visibleText(child);
+        return text;
+      }
+      const link = document.querySelector('a.__dimensions_Link');
+      if (!link) return false;
+      const visible = visibleText(link).replace(/\s+/g, ' ').trim();
+      const label = link.getAttribute('aria-label') || '';
+      return visible.length > 0 && label === visible;
+    }, undefined, { timeout: 5000 });
+    const accessible = await page.locator('a.__dimensions_Link').first().evaluate((el) => {
+      function visibleText(node) {
+        if (!node) return '';
+        if (node.nodeType === 3) return node.textContent || '';
+        if (node.nodeType !== 1) return '';
+        const style = window.getComputedStyle(node);
+        if (style.display === 'none' || style.visibility === 'hidden' || node.getAttribute('aria-hidden') === 'true') return '';
+        let text = '';
+        for (const child of node.childNodes) text += visibleText(child);
+        return text;
+      }
+      return {
+        visible: visibleText(el).replace(/\s+/g, ' ').trim(),
+        label: el.getAttribute('aria-label') || '',
+      };
+    });
+    expect(accessible.label).toBe(accessible.visible);
+  });
+});

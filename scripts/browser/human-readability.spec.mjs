@@ -7,6 +7,25 @@ for (const theme of ['light', 'dark']) test(`entry pages remain readable in ${th
   for (const path of ['/', '/table-builder/', '/specifications/', '/resources/', '/tools/', '/mappings/']) {
     await page.goto(path); await page.evaluate(() => document.fonts.ready);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
+    await page.waitForFunction(() => {
+      function visibleText(node) {
+        if (!node) return '';
+        if (node.nodeType === 3) return node.textContent || '';
+        if (node.nodeType !== 1) return '';
+        const style = window.getComputedStyle(node);
+        if (style.display === 'none' || style.visibility === 'hidden' || node.getAttribute('aria-hidden') === 'true') return '';
+        let text = '';
+        for (const child of node.childNodes) text += visibleText(child);
+        return text;
+      }
+      const links = document.querySelectorAll('a.__dimensions_Link');
+      if (!links.length) return !document.querySelector('.__dimensions_badge_embed__');
+      return Array.from(links).every((link) => {
+        const visible = visibleText(link).replace(/\s+/g, ' ').trim();
+        const label = link.getAttribute('aria-label') || '';
+        return !visible || label === visible;
+      });
+    }, undefined, { timeout: 5000 });
     expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
     if (['desktop','mobile-320'].includes(info.project.name) && ['/','/table-builder/'].includes(path)) {
       await page.screenshot({ path: info.outputPath(`readability-${info.project.name}-${theme}-${path === '/' ? 'home' : 'builder'}.png`), fullPage: true });

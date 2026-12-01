@@ -1,21 +1,51 @@
 import { test, expect } from '@playwright/test';
 
-// Ordinary pages must load only local assets. A page that opts into math may
-// load the documented pinned MathJax script (and its own dynamic components,
-// which are not covered by the entry-script SRI).
+// Ordinary pages must load only local assets. Pages that opt into math may load
+// the documented pinned MathJax script. Pages that render the Dimensions badge
+// for DOI 10.1093/bib/bbae122 may load only the required Dimensions resources.
 const MATHJAX = 'cdn.jsdelivr.net/npm/mathjax@3.2.2/es5/tex-mml-chtml.js';
+const DIMENSIONS_BADGE_URLS = new Set([
+  'https://badge.dimensions.ai/static/ai/badge.js',
+  'https://badge.dimensions.ai/config.json',
+  'https://badge.dimensions.ai/badge.css',
+  'https://metrics-api.dimensions.ai/doi/10.1093/bib/bbae122',
+]);
+const BADGE_PAGES = [
+  '/publications/',
+  '/publication/2024-05-31-FAIR-Header-Reference-genome--a-TRUSTworthy-standard-number1',
+  '/resources/',
+];
+const NO_BADGE_PAGES = ['/', '/guide/', '/table-builder/'];
 
-test('ordinary pages request only local assets', async ({ page }) => {
-  const external = [];
+test('ordinary pages request only local assets, except documented Dimensions badge pages', async ({ page }) => {
+  for (const path of NO_BADGE_PAGES) {
+    const external = [];
+    const onRequest = (request) => {
+      const url = request.url();
+      if (!url.startsWith('http://127.0.0.1:4000/')) external.push(url);
+    };
+    page.on('request', onRequest);
+    await page.goto(path);
+    await page.waitForLoadState('networkidle');
+    page.off('request', onRequest);
+    expect(external, `unexpected external requests on ${path}`).toEqual([]);
+  }
+
+  const badgeExternal = [];
   page.on('request', (request) => {
     const url = request.url();
-    if (!url.startsWith('http://127.0.0.1:4000/')) external.push(url);
+    if (!url.startsWith('http://127.0.0.1:4000/')) badgeExternal.push(url);
   });
-  for (const path of ['/', '/publications/', '/guide/', '/resources/', '/table-builder/']) {
+  for (const path of BADGE_PAGES) {
     await page.goto(path);
     await page.waitForLoadState('networkidle');
   }
-  expect(external).toEqual([]);
+  const unexpected = badgeExternal.filter((url) => !DIMENSIONS_BADGE_URLS.has(url));
+  expect(unexpected).toEqual([]);
+  expect(badgeExternal).toContain('https://badge.dimensions.ai/static/ai/badge.js');
+  for (const url of badgeExternal) {
+    expect(DIMENSIONS_BADGE_URLS.has(url), `unexpected Dimensions URL: ${url}`).toBe(true);
+  }
 });
 
 test('the bundled fonts load from the site', async ({ page }) => {

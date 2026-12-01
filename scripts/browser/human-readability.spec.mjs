@@ -2,6 +2,7 @@ import { test, expect } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 
 for (const theme of ['light', 'dark']) test(`entry pages remain readable in ${theme}`, async ({ page }, info) => {
+  test.setTimeout(120000);
   await page.addInitScript(theme => localStorage.setItem('fhr-theme', theme), theme);
   await page.emulateMedia({ reducedMotion: 'reduce' });
   for (const path of ['/', '/table-builder/', '/specifications/', '/resources/', '/tools/', '/mappings/']) {

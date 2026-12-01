@@ -23,6 +23,19 @@
       if (scope.matches && scope.matches('a.__dimensions_Link')) links = [scope];
       for (var i = 0; i < links.length; i++) {
         var link = links[i];
+        if (!link.__fhrDimensionsPatched) {
+          var originalSetAttribute = link.setAttribute;
+          link.setAttribute = function (name, value) {
+            originalSetAttribute.call(this, name, value);
+            if (name === 'aria-label') {
+              var visible = normalizeText(visibleText(this));
+              if (visible && this.getAttribute('aria-label') !== visible) {
+                originalSetAttribute.call(this, 'aria-label', visible);
+              }
+            }
+          };
+          link.__fhrDimensionsPatched = true;
+        }
         var visible = normalizeText(visibleText(link));
         if (!visible) continue;
         var current = link.getAttribute('aria-label');

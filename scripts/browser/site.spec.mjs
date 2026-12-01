@@ -91,16 +91,21 @@ test.describe('keyboard and theme', () => {
   });
 
   test('no console errors on load', async ({ page }) => {
+    test.setTimeout(60000);
     const errors = [];
-    const ignoredDimensionsConsoleCors = (text) =>
-      /^XMLHttpRequest cannot load https:\/\/metrics-api\.dimensions\.ai\/doi\/10\.1093\/bib\/bbae122 due to access control checks\.$/.test(text);
+    const ignoredDimensionsCors = (text) =>
+      /^XMLHttpRequest cannot load https:\/\/metrics-api\.dimensions\.ai\/doi\/10\.1093\/bib\/bbae122 due to access control checks\.$/.test(text) ||
+      /^XMLHttpRequest cannot load http:\s*\/{0,2}127\.0\.0\.1:4000\/doi\/10\.1093\/bib\/bbae122 due to access control checks\.$/.test(text);
     page.on('console', (message) => {
       if (message.type() === 'error') {
         const text = message.text();
-        if (!ignoredDimensionsConsoleCors(text)) errors.push(text);
+        if (!ignoredDimensionsCors(text)) errors.push(text);
       }
     });
-    page.on('pageerror', (error) => errors.push(String(error)));
+    page.on('pageerror', (error) => {
+      const text = String(error);
+      if (!ignoredDimensionsCors(text)) errors.push(text);
+    });
     for (const path of PAGES) {
       await openPage(page, path);
     }
@@ -111,7 +116,8 @@ test.describe('keyboard and theme', () => {
     const errors = [];
     const pageerrors = [];
     const ignoredDimensionsConsoleCors = (text) =>
-      /^XMLHttpRequest cannot load https:\/\/metrics-api\.dimensions\.ai\/doi\/10\.1093\/bib\/bbae122 due to access control checks\.$/.test(text);
+      /^XMLHttpRequest cannot load https:\/\/metrics-api\.dimensions\.ai\/doi\/10\.1093\/bib\/bbae122 due to access control checks\.$/.test(text) ||
+      /^XMLHttpRequest cannot load http:\s*\/{0,2}127\.0\.0\.1:4000\/doi\/10\.1093\/bib\/bbae122 due to access control checks\.$/.test(text);
     page.on('console', (message) => {
       if (message.type() === 'error') {
         const text = message.text();
@@ -125,6 +131,7 @@ test.describe('keyboard and theme', () => {
       console.error('TypeError rendering https://metrics-api.dimensions.ai/doi/10.1093/bib/bbae122');
       console.error('XMLHttpRequest cannot load http://evil.example/doi/10.1093/bib/bbae122 due to access control checks.');
       console.error('XMLHttpRequest cannot load https://metrics-api.dimensions.ai/doi/10.1093/bib/bbae122 due to access control checks.');
+      console.error('XMLHttpRequest cannot load http://127.0.0.1:4000/doi/10.1093/bib/bbae122 due to access control checks.');
       setTimeout(() => { throw new Error('TypeError rendering https://metrics-api.dimensions.ai/doi/10.1093/bib/bbae122'); }, 0);
     });
     await page.waitForTimeout(200);

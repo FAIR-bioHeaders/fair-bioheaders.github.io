@@ -89,7 +89,7 @@ first, then offer a pinned candidate through the Janeway team’s confirmed
 submission/review route.
 
 This is **not** an accepted submission, listing, endorsement, or installation
-guarantee. As of 2026-11-29, there is no documented public third-party Janeway
+guarantee. As of 2026-11-30, there is no documented public third-party Janeway
 plugin upload/approval process established for this project.
 
 Before any formal candidate submission:

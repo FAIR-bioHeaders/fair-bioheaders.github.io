@@ -29,7 +29,7 @@ SM_NS = '{http://www.sitemaps.org/schemas/sitemap/0.9}'
 INDEXABLE = ('/', '/publications/', '/resources/', '/guide/', '/table-builder/', '/fhgm-builder/', '/metadata-viewer/',
              '/specifications/', '/specifications/fhr/', '/specifications/fht/', '/specifications/fhp/',
              '/specifications/fhgff3/', '/specifications/fhgm/', '/mappings/', '/tools/', '/tools/r/',
-                   '/tools/javascript/', '/tools/java/', '/tools/julia/', '/language-libraries/',
+             '/tools/javascript/', '/tools/java/', '/tools/julia/', '/language-libraries/',
              '/janeway-plugin/', '/support/')
 SITEMAP_PREFIX = '/publication/'
 

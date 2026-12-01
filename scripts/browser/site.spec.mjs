@@ -92,17 +92,48 @@ test.describe('keyboard and theme', () => {
 
   test('no console errors on load', async ({ page }) => {
     const errors = [];
-    const ignoredDimensionsCors = (text) =>
-      /dimensions\.ai\/doi\/10\.1093\/bib\/bbae122/.test(text) ||
-      /\/doi\/10\.1093\/bib\/bbae122\b.*access control checks/.test(text);
+    const ignoredDimensionsConsoleCors = (text) =>
+      /^XMLHttpRequest cannot load https:\/\/metrics-api\.dimensions\.ai\/doi\/10\.1093\/bib\/bbae122 due to access control checks\.$/.test(text);
     page.on('console', (message) => {
-      if (message.type() === 'error') errors.push(message.text());
+      if (message.type() === 'error') {
+        const text = message.text();
+        if (!ignoredDimensionsConsoleCors(text)) errors.push(text);
+      }
     });
     page.on('pageerror', (error) => errors.push(String(error)));
     for (const path of PAGES) {
       await openPage(page, path);
     }
-    expect(errors.filter((text) => !ignoredDimensionsCors(text))).toEqual([]);
+    expect(errors).toEqual([]);
+  });
+
+  test('Dimensions console CORS allowlist stays narrow', async ({ page }) => {
+    const errors = [];
+    const pageerrors = [];
+    const ignoredDimensionsConsoleCors = (text) =>
+      /^XMLHttpRequest cannot load https:\/\/metrics-api\.dimensions\.ai\/doi\/10\.1093\/bib\/bbae122 due to access control checks\.$/.test(text);
+    page.on('console', (message) => {
+      if (message.type() === 'error') {
+        const text = message.text();
+        if (!ignoredDimensionsConsoleCors(text)) errors.push(text);
+      }
+    });
+    page.on('pageerror', (error) => pageerrors.push(String(error)));
+
+    await openPage(page, '/');
+    await page.evaluate(() => {
+      console.error('TypeError rendering https://metrics-api.dimensions.ai/doi/10.1093/bib/bbae122');
+      console.error('XMLHttpRequest cannot load http://evil.example/doi/10.1093/bib/bbae122 due to access control checks.');
+      console.error('XMLHttpRequest cannot load https://metrics-api.dimensions.ai/doi/10.1093/bib/bbae122 due to access control checks.');
+      setTimeout(() => { throw new Error('TypeError rendering https://metrics-api.dimensions.ai/doi/10.1093/bib/bbae122'); }, 0);
+    });
+    await page.waitForTimeout(200);
+
+    expect(errors).toEqual([
+      'TypeError rendering https://metrics-api.dimensions.ai/doi/10.1093/bib/bbae122',
+      'XMLHttpRequest cannot load http://evil.example/doi/10.1093/bib/bbae122 due to access control checks.',
+    ]);
+    expect(pageerrors.some((text) => text.includes('TypeError rendering https://metrics-api.dimensions.ai/doi/10.1093/bib/bbae122'))).toBe(true);
   });
 });
 
@@ -183,7 +214,7 @@ test.describe('accessibility', () => {
             const label = link.getAttribute('aria-label') || '';
             return !visible || label === visible;
           });
-        }, null, { timeout: 5000 }).catch(() => {});
+        }, undefined, { timeout: 5000 });
         const results = await new AxeBuilder({ page }).analyze();
         expect(results.violations).toEqual([]);
       });
@@ -238,7 +269,7 @@ test.describe('Dimensions citation badge', () => {
         const visible = visibleText(link).replace(/\s+/g, ' ').trim();
         const label = link.getAttribute('aria-label') || '';
         return visible.length > 0 && label === visible;
-      }, { timeout: 15000 });
+      }, undefined, { timeout: 15000 });
       const accessible = await link.evaluate((el) => {
         function visibleText(node) {
           if (!node) return '';
@@ -308,7 +339,7 @@ test.describe('Dimensions citation badge', () => {
       const visible = visibleText(link).replace(/\s+/g, ' ').trim();
       const label = link.getAttribute('aria-label') || '';
       return visible.length > 0 && label === visible;
-    }, { timeout: 5000 });
+    }, undefined, { timeout: 5000 });
     const accessible = await page.locator('a.__dimensions_Link').first().evaluate((el) => {
       function visibleText(node) {
         if (!node) return '';

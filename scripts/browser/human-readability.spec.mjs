@@ -25,7 +25,7 @@ for (const theme of ['light', 'dark']) test(`entry pages remain readable in ${th
         const label = link.getAttribute('aria-label') || '';
         return !visible || label === visible;
       });
-    }, { timeout: 5000 }).catch(() => {});
+    }, undefined, { timeout: 5000 });
     expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
     if (['desktop','mobile-320'].includes(info.project.name) && ['/','/table-builder/'].includes(path)) {
       await page.screenshot({ path: info.outputPath(`readability-${info.project.name}-${theme}-${path === '/' ? 'home' : 'builder'}.png`), fullPage: true });

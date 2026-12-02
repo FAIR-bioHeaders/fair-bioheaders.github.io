@@ -216,12 +216,15 @@ test.describe('accessibility', () => {
           }
           const links = document.querySelectorAll('a.__dimensions_Link');
           if (!links.length) return !document.querySelector('.__dimensions_badge_embed__');
+          // The vendor reveals the link only once its own stylesheet applies;
+          // wait for the rendered (visible) state, not a hidden placeholder,
+          // so axe never scans the un-normalized vendor accessible name.
           return Array.from(links).every((link) => {
             const visible = visibleText(link).replace(/\s+/g, ' ').trim();
             const label = link.getAttribute('aria-label') || '';
-            return !visible || label === visible;
+            return visible.length > 0 && label === visible;
           });
-        }, undefined, { timeout: 5000 });
+        }, undefined, { timeout: 15000 });
         const results = await new AxeBuilder({ page }).analyze();
         expect(results.violations).toEqual([]);
       });
@@ -364,5 +367,55 @@ test.describe('Dimensions citation badge', () => {
       };
     });
     expect(accessible.label).toBe(accessible.visible);
+  });
+
+  // Regression for the Firefox axe failure on main (issue #93): the vendor
+  // reveals `a.__dimensions_Link` only when its own stylesheet applies, and its
+  // `aria-label` does not contain the rendered visible text. When that
+  // stylesheet is slow, every fixed rAF/timeout normalization pass can run while
+  // the link is still hidden, so the name must be re-normalized on stylesheet
+  // load. The delayed route reproduces that window deterministically.
+  test('normalizes the accessible name after a slow vendor stylesheet loads', async ({ page }) => {
+    await page.route('**/badge.css', async (route) => {
+      await new Promise((resolve) => setTimeout(resolve, 3500));
+      await route.continue();
+    });
+    await openPage(page, '/publications/');
+    await page.waitForFunction(() => {
+      function visibleText(node) {
+        if (!node) return '';
+        if (node.nodeType === 3) return node.textContent || '';
+        if (node.nodeType !== 1) return '';
+        const style = window.getComputedStyle(node);
+        if (style.display === 'none' || style.visibility === 'hidden' || node.getAttribute('aria-hidden') === 'true') return '';
+        let text = '';
+        for (const child of node.childNodes) text += visibleText(child);
+        return text;
+      }
+      const link = document.querySelector('a.__dimensions_Link');
+      if (!link) return false;
+      const visible = visibleText(link).replace(/\s+/g, ' ').trim();
+      const label = link.getAttribute('aria-label') || '';
+      return visible.length > 0 && label === visible;
+    }, undefined, { timeout: 15000 });
+    const accessible = await page.locator('a.__dimensions_Link').first().evaluate((el) => {
+      function visibleText(node) {
+        if (!node) return '';
+        if (node.nodeType === 3) return node.textContent || '';
+        if (node.nodeType !== 1) return '';
+        const style = window.getComputedStyle(node);
+        if (style.display === 'none' || style.visibility === 'hidden' || node.getAttribute('aria-hidden') === 'true') return '';
+        let text = '';
+        for (const child of node.childNodes) text += visibleText(child);
+        return text;
+      }
+      return {
+        visible: visibleText(el).replace(/\s+/g, ' ').trim(),
+        label: el.getAttribute('aria-label') || ''
+      };
+    });
+    expect(accessible.visible.length).toBeGreaterThan(0);
+    expect(accessible.label).toBe(accessible.visible);
+    expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
   });
 });

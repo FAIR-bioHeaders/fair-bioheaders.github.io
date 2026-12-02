@@ -21,12 +21,14 @@ for (const theme of ['light', 'dark']) test(`entry pages remain readable in ${th
       }
       const links = document.querySelectorAll('a.__dimensions_Link');
       if (!links.length) return !document.querySelector('.__dimensions_badge_embed__');
+      // Wait for the rendered (visible) state, not a hidden placeholder, so axe
+      // never scans the un-normalized vendor accessible name.
       return Array.from(links).every((link) => {
         const visible = visibleText(link).replace(/\s+/g, ' ').trim();
         const label = link.getAttribute('aria-label') || '';
-        return !visible || label === visible;
+        return visible.length > 0 && label === visible;
       });
-    }, undefined, { timeout: 5000 });
+    }, undefined, { timeout: 15000 });
     expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
     if (['desktop','mobile-320'].includes(info.project.name) && ['/','/table-builder/'].includes(path)) {
       await page.screenshot({ path: info.outputPath(`readability-${info.project.name}-${theme}-${path === '/' ? 'home' : 'builder'}.png`), fullPage: true });

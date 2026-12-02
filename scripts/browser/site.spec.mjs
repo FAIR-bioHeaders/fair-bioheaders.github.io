@@ -93,8 +93,10 @@ test.describe('keyboard and theme', () => {
   test('no console errors on load', async ({ page }) => {
     test.setTimeout(60000);
     const errors = [];
+    // WebKit has emitted the scheme with variable spacing/slashes (for example
+    // "https: /metrics-api..."), so tolerate that exact known message form.
     const ignoredDimensionsCors = (text) =>
-      /^XMLHttpRequest cannot load https:\/\/metrics-api\.dimensions\.ai\/doi\/10\.1093\/bib\/bbae122 due to access control checks\.$/.test(text) ||
+      /^XMLHttpRequest cannot load https:\s*\/{0,2}metrics-api\.dimensions\.ai\/doi\/10\.1093\/bib\/bbae122 due to access control checks\.$/.test(text) ||
       /^XMLHttpRequest cannot load http:\s*\/{0,2}127\.0\.0\.1:4000\/doi\/10\.1093\/bib\/bbae122 due to access control checks\.$/.test(text);
     page.on('console', (message) => {
       if (message.type() === 'error') {
@@ -116,7 +118,7 @@ test.describe('keyboard and theme', () => {
     const errors = [];
     const pageerrors = [];
     const ignoredDimensionsConsoleCors = (text) =>
-      /^XMLHttpRequest cannot load https:\/\/metrics-api\.dimensions\.ai\/doi\/10\.1093\/bib\/bbae122 due to access control checks\.$/.test(text) ||
+      /^XMLHttpRequest cannot load https:\s*\/{0,2}metrics-api\.dimensions\.ai\/doi\/10\.1093\/bib\/bbae122 due to access control checks\.$/.test(text) ||
       /^XMLHttpRequest cannot load http:\s*\/{0,2}127\.0\.0\.1:4000\/doi\/10\.1093\/bib\/bbae122 due to access control checks\.$/.test(text);
     page.on('console', (message) => {
       if (message.type() === 'error') {

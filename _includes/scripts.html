@@ -65,6 +65,40 @@
       });
       observer.observe(document.documentElement, { childList: true, subtree: true, attributes: true, attributeFilter: ['aria-label'] });
     }
+    /* The vendor builds `a.__dimensions_Link` with `display:none` and reveals it
+       only when its own stylesheet applies; its `aria-label` does not contain
+       the rendered visible text. Every fixed rAF/timeout pass above can run
+       while the link is still hidden, so re-normalize once a stylesheet loads.
+       (Block comment, not `//`: the compress layout strips newlines.) */
+    function watchBadgeStyles() {
+      function apply() {
+        fixDimensionsBadgeLinks(document);
+      }
+      function watch(link) {
+        if (link.sheet) { apply(); return; }
+        link.addEventListener('load', apply);
+        link.addEventListener('error', apply);
+      }
+      function scan(head) {
+        if (!head) return;
+        var links = head.querySelectorAll('link[rel="stylesheet"]');
+        for (var i = 0; i < links.length; i++) watch(links[i]);
+      }
+      scan(document.head);
+      if (typeof MutationObserver !== 'undefined') {
+        var headObserver = new MutationObserver(function (mutations) {
+          for (var i = 0; i < mutations.length; i++) {
+            var added = mutations[i].addedNodes;
+            for (var j = 0; j < added.length; j++) {
+              var node = added[j];
+              if (node.nodeType === 1 && node.tagName === 'LINK' && node.rel === 'stylesheet') watch(node);
+            }
+          }
+        });
+        headObserver.observe(document.head, { childList: true });
+      }
+    }
+    watchBadgeStyles();
     if (document.readyState === 'loading') {
       document.addEventListener('DOMContentLoaded', scheduleFixes);
     } else {

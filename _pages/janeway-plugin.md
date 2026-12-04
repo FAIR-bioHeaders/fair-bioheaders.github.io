@@ -45,8 +45,9 @@ the linked issues/PRs and release evidence show otherwise.
   reference, and hybrid submission routes.
 - **Verification reporting:** optional file-verification reporting. A
   report-linked “verified” status is only for report-backed verification; it is
-  **deliberately absent** on form-generated metadata that has no file
-  verification report.
+  **deliberately absent** on form-generated metadata as an intentional display
+  policy — even when a connected file (including hybrid external data) has its
+  own verification report.
 - **No recurring remote-monitoring/expiry requirement:** the accepted direction
   does not require recurring remote monitoring or expiry behavior.
 

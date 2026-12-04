@@ -12,9 +12,9 @@ claim of installable software, upstream acceptance, or production deployment.
 
 | Area | Status | Notes |
 | --- | --- | --- |
-| Plugin repository | Planning scaffold with bounded worker slice | Source and backlog live in [FAIR-bioHeader-Tools-Janeway-Plugin](https://github.com/FAIR-bioHeaders/FAIR-bioHeader-Tools-Janeway-Plugin). The merged bounded worker slice ([PR #14](https://github.com/FAIR-bioHeaders/FAIR-bioHeader-Tools-Janeway-Plugin/pull/14)) is local validation only; it is not full Janeway integration, a supported release, or a deployment. |
+| Plugin repository | Planning scaffold with bounded worker and route-integration slices | Source and backlog live in [FAIR-bioHeader-Tools-Janeway-Plugin](https://github.com/FAIR-bioHeaders/FAIR-bioHeader-Tools-Janeway-Plugin). The merged bounded worker slice ([PR #14](https://github.com/FAIR-bioHeaders/FAIR-bioHeader-Tools-Janeway-Plugin/pull/14)) and bounded route-integration slice ([PR #18](https://github.com/FAIR-bioHeaders/FAIR-bioHeader-Tools-Janeway-Plugin/pull/18)) are local validation only; they are not full Janeway integration, a supported release, or a deployment. The user-facing [article experience guide](https://github.com/FAIR-bioHeaders/FAIR-bioHeader-Tools-Janeway-Plugin/blob/main/docs/ARTICLE-EXPERIENCE.md) (authors/editors/installers) is merged in the plugin repository ([PR #19](https://github.com/FAIR-bioHeaders/FAIR-bioHeader-Tools-Janeway-Plugin/pull/19), merge commit `ae334d1`). |
 | Janeway plugin install/release | Not available | No supported Janeway plugin installation command, supported runtime matrix, upstream listing, or production deployment is claimed. Installation, support, and rollback details will appear only when tested. |
-| Product-direction backlog | Accepted direction, mostly planned | Issues [#15](https://github.com/FAIR-bioHeaders/FAIR-bioHeader-Tools-Janeway-Plugin/issues/15), [#16](https://github.com/FAIR-bioHeaders/FAIR-bioHeader-Tools-Janeway-Plugin/issues/16), [#17](https://github.com/FAIR-bioHeaders/FAIR-bioHeader-Tools-Janeway-Plugin/issues/17), and [Tools #244](https://github.com/FAIR-bioHeaders/FAIR-bioHeaders-Tools/issues/244) are open backlog items unless their issue/PR state shows implemented, reviewed, and released evidence. |
+| Product-direction backlog | Accepted direction; bounded route slice merged, rest planned | [Plugin #15](https://github.com/FAIR-bioHeaders/FAIR-bioHeader-Tools-Janeway-Plugin/issues/15) has a merged bounded local route-integration slice (independent settings, server-side enforcement, provenance, no-badge and fail-closed rules); it is not complete #15 acceptance. [#16](https://github.com/FAIR-bioHeaders/FAIR-bioHeader-Tools-Janeway-Plugin/issues/16), [#17](https://github.com/FAIR-bioHeaders/FAIR-bioHeader-Tools-Janeway-Plugin/issues/17), and [Tools #244](https://github.com/FAIR-bioHeaders/FAIR-bioHeaders-Tools/issues/244) remain open backlog items unless their issue/PR state shows implemented, reviewed, and released evidence. |
 | Official Janeway submission | Not submitted / not accepted | Official submission to the Janeway team is the preferred path, but no submission, listing, endorsement, or acceptance has happened. |
 | Production compatibility (Q3b) | Evidence boundary | Local compatibility checks do not establish full-article or production Janeway compatibility. Production evidence remains a separate gate. |
 
@@ -45,8 +45,9 @@ the linked issues/PRs and release evidence show otherwise.
   reference, and hybrid submission routes.
 - **Verification reporting:** optional file-verification reporting. A
   report-linked “verified” status is only for report-backed verification; it is
-  **deliberately absent** on form-generated metadata that has no file
-  verification report.
+  **deliberately absent** on form-generated metadata as an intentional display
+  policy — even when a connected file (including hybrid external data) has its
+  own verification report.
 - **No recurring remote-monitoring/expiry requirement:** the accepted direction
   does not require recurring remote monitoring or expiry behavior.
 
@@ -63,11 +64,14 @@ Track the implementation backlog in:
   submissions/publications after plugin activation. Articles published before
   plugin implementation/activation are outside this feature’s retrofit scope.
   No legacy-table reconstruction/backfill gate is implied.
-- **Worker slice is not full plugin completion:** the merged bounded worker
-  package/slice validates the local contract and installed-backend execution
-  path; it does not provide Janeway hooks/UI, permissions, publication gating,
-  DOI registration, production storage adapters, or full-article JATS
-  integration.
+- **Bounded slices are not full plugin completion:** the merged bounded worker
+  slice validates the local contract and installed-backend execution path, and
+  the merged bounded route-integration slice adds local route settings,
+  server-side enforcement, provenance normalization and fail-closed rules.
+  Neither provides Janeway hooks/UI, permissions in a live Janeway deployment,
+  publication gating, DOI registration, production storage adapters, or
+  full-article JATS integration. External file selection (#16) and the
+  article table/download (#17) remain pending dependencies.
 - **FHR first:** begin with FHR. Other FH\* types require demonstrated contract,
   toolkit, binding, and integration support before being claimed.
 - **Profile 0.1.1 boundary:** NPP mapping profile 0.1.1 is a corrected mapping

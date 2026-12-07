@@ -6,6 +6,7 @@
 - Start OpenCode at the repository root. [`.opencode/opencode.json`](.opencode/opencode.json) loads the [OpenCode skill entries](.agent/.opencode/skills/), which point to the shared instructions.
 - Use `k-rex` for K-State Research Exchange, `caltechdata` for CaltechDATA, `invenio-rdm` for another InvenioRDM instance, and `zenodo` for Zenodo. Repository guidance and maintainer decisions govern deposit and publication authority.
 - Research workflows for this repository: [`citation-check`](.agent/.claude/skills/citation-check/SKILL.md), [`webapp-testing`](.agent/.claude/skills/webapp-testing/SKILL.md).
+- Shared review and fixture workflows: [`fair-bioheaders`](.agent/.claude/skills/fair-bioheaders/SKILL.md), [`requirements-review`](.agent/.claude/skills/requirements-review/SKILL.md), [`fixture-provenance`](.agent/.claude/skills/fixture-provenance/SKILL.md).
 
 ## Agent review and merge policy (2026-11-20, superseded in part by AGENT-MERGE-POLICY.md)
 

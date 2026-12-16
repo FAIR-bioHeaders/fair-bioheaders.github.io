@@ -7,6 +7,15 @@ Historical consumer inventory (closed, do not reopen): [FAIR-bioHeaders-Tools#21
 
 **Status:** Planning documentation. This file does not edit rendered public pages, generated assets, schemas, release workflows, or deploy the site. Merges to `main` can still trigger the Pages workflow; confirm publication consequence/authorization before merging.
 
+> **Historical note (2026-12-16):** this planning artifact records the inventory
+> and plan as of 2026-12-01. Its independent-JavaScript rows below are superseded:
+> Tools-JavaScript now consumes the shared Rust engine through the published
+> `@fair-bioheaders/core` WebAssembly package (spec 001, PR #36 at `e5b52cb6`),
+> while its opt-in draft lane, FHGM model reporting and C3 parent-link checks remain
+> separately staged in JavaScript; the wrapper package itself is not yet published
+> to npm. See the current [JavaScript guide](/tools/javascript/) and Specification
+> repository context; the dated plan rows are retained as history.
+
 ## Settled registry matrix (maintainer direction, 2026-12-01)
 
 | Component | Registry / discovery destination | Status | Notes |

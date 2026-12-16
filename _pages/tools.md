@@ -16,7 +16,7 @@ before interpreting a result or enabling a draft lane.
 | --- | --- | --- |
 | Python toolkit | [Install and use the reference implementation](https://github.com/FAIR-bioHeaders/FAIR-bioHeaders-Tools#readme) | File headers, conversion, writing and validation; published 0.13.1 includes normal FHT support |
 | R | [R setup and reading](/tools/r/) | Native source package for reading, checksums and cited-contract validation |
-| Node.js | [JavaScript setup and reading](/tools/javascript/) | Native Node reader, verification and stripping |
+| Node.js | [JavaScript setup and reading](/tools/javascript/) | Library around the shared Rust engine (WebAssembly); async reading, validation, verification and stripping |
 | Java — archived | [Java setup and reading (archived)](/tools/java/) | Historical JVM library and verification CLI; no longer actively developed or supported |
 | Julia | [Julia setup and reading](/tools/julia/) | Native source package for reading and verification |
 | Browser | [Table builder](/table-builder/) | Prepare typed metadata and download HTML/YAML; structural checks only |
@@ -45,11 +45,14 @@ from its metadata header.
 
 ## Before choosing a native library
 
-The active R, Node.js and Julia guides linked above describe pinned **source builds**, not registry
-installation or a release announcement. The Java guide is an archived historical
-reference and is no longer actively developed or supported. Each library keeps
-its own supported contract set; they do not acquire the Python toolkit's FHT
-support automatically. New specification or toolkit releases do not silently
-update archived Java support.
+The active R, Node.js and Julia guides linked above describe pinned **source builds**
+of their language packages, not registry installation or a release announcement of
+those wrappers. The JavaScript library consumes the published npm engine
+`@fair-bioheaders/core` 0.9.0 through WebAssembly and supports the released FHR,
+FHP, FHGFF3 and FHT contracts from shared v0.8.0; native FHGM is not implemented.
+The Java guide is an archived historical reference and is no longer actively
+developed or supported. Each remaining library keeps its own supported contract
+set; R and Julia do not acquire the Python toolkit's FHT support automatically. New
+specification or toolkit releases do not silently update archived Java support.
 See the [contract reference](/specifications/), [usage guide](/guide/) and
 [citation guidance](/resources/) for shared concepts.

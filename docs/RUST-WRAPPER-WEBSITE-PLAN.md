@@ -15,6 +15,10 @@ Historical consumer inventory (closed, do not reopen): [FAIR-bioHeaders-Tools#21
 > separately staged in JavaScript; the wrapper package itself is not yet published
 > to npm. See the current [JavaScript guide](/tools/javascript/) and Specification
 > repository context; the dated plan rows are retained as history.
+>
+> **Later note (2026-12-18):** Java development reopened. See the active
+> [Java guide](/tools/java/) and preserved historical snapshot citation. The
+> archived Java row below records the 2026-12-01 planning state only.
 
 ## Settled registry matrix (maintainer direction, 2026-12-01)
 

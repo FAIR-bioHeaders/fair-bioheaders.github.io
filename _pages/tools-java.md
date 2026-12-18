@@ -1,54 +1,59 @@
 ---
 layout: single
-title: "Java tools — archived"
+title: "Java tools"
 permalink: /tools/java/
-excerpt: "Archived: the FAIR bioHeaders Java implementation is retained for historical reference and is no longer actively developed or supported."
+excerpt: "Set up and use the Java library and CLI for FAIR BioHeaders, under active development with an opt-in shared Rust engine FASTA verification slice through Chicory."
 ---
 
-**Archived: the FAIR bioHeaders Java implementation is no longer actively developed or supported. This page is retained for historical reference.**
+## Active development
 
-The Java implementation is historical reference, not an active Rust binding target.
-Existing releases, source, identifiers and license notices remain available with
-their historical meaning. For current language options, see
-[Language libraries](/language-libraries/); check each repository's own
-supported operations and contract coverage before choosing a replacement.
+The Java implementation is under active development again (reactivated
+2026-12-18): [FAIR-bioHeaders/FAIR-bioHeaders-Tools-Java](https://github.com/FAIR-bioHeaders/FAIR-bioHeaders-Tools-Java).
+No new Java release or Maven Central package has been published; the Maven
+project version remains `0.1.0-SNAPSHOT`.
 
-## Archived source
+The historical snapshot remains preserved and cited separately: GitHub release
+[`archival-2026-11`](https://github.com/FAIR-bioHeaders/FAIR-bioHeaders-Tools-Java/releases/tag/archival-2026-11)
+at source commit `e7879657fa212a3a514d171bcfb0edf8255f4b11` (tested source
+revision `379facafef1356e42d6a1e567453db648a1287ab`), and Zenodo snapshot DOI
+[10.5281/zenodo.24943920](https://doi.org/10.5281/zenodo.24943920) (concept DOI
+[10.5281/zenodo.24943919](https://doi.org/10.5281/zenodo.24943919)). Current
+development on `main` is distinct from that snapshot.
 
-- Archived repository: [FAIR-bioHeaders/FAIR-bioHeaders-Tools-Java](https://github.com/FAIR-bioHeaders/FAIR-bioHeaders-Tools-Java)
-- Tested source revision documented below: `379facafef1356e42d6a1e567453db648a1287ab`
-- Status: archived; no ongoing development, no planned Rust binding, and no upcoming Java releases.
+## Setup from source
 
-## Historical setup (archived implementation)
-
-The commands below describe the archived Java source build as it was documented.
-They are retained for historical reference and do not promise current
-compatibility with newer specifications, toolchains, or dependencies.
-
-Use JDK 17 or later. The committed Maven wrapper resolves the dependencies.
-Build from this source revision; the source version is `0.1.0-SNAPSHOT`.
+Use JDK 17 or later; CI tests Java 17 and 21. Build this source tree rather than
+expecting a registry artifact. The opt-in shared-engine slice adds the pinned
+JVM host `io.github.fair-bioheaders:fair-bioheaders-core-wasm:0.9.0` from the
+FAIR-bioHeaders-Tools release `core-v0.9.0`. Maven Central publication of that
+host is pending, so verify and install its release jar and POM into the local
+Maven repository first:
 
 ```sh
 git clone https://github.com/FAIR-bioHeaders/FAIR-bioHeaders-Tools-Java.git
 cd FAIR-bioHeaders-Tools-Java
-git checkout 379facafef1356e42d6a1e567453db648a1287ab
+sh scripts/install-core-wasm.sh
 ./mvnw -DskipTests package
-java -jar target/fair-bioheaders-java-0.1.0-SNAPSHOT.jar version
 java -jar target/fair-bioheaders-java-0.1.0-SNAPSHOT.jar verify genome.fhr.fasta
 ```
 
-The package command above is a build-only step: `-DskipTests` skips both unit
-and conformance tests. Full validation needs additional pinned shared suites;
-follow the [native acceptance instructions](https://github.com/FAIR-bioHeaders/FAIR-bioHeaders-Tools-Java/blob/379facafef1356e42d6a1e567453db648a1287ab/docs/NATIVE-ACCEPTANCE.md)
+`install-core-wasm.sh` downloads the exact official release jar and POM,
+verifies their SHA-256 digests and installs them atomically into the local
+Maven repository. It is not a Maven Central publication claim.
+
+The package command is a build-only step: `-DskipTests` skips both unit and
+conformance tests. Full validation needs pinned shared suites; follow the
+[current README](https://github.com/FAIR-bioHeaders/FAIR-bioHeaders-Tools-Java#readme)
+and
+[native acceptance instructions](https://github.com/FAIR-bioHeaders/FAIR-bioHeaders-Tools-Java/blob/main/docs/NATIVE-ACCEPTANCE.md)
 before relying on a locally built artifact. A successful package build alone is
-not acceptance evidence.
-Keep `target/lib/` alongside the jar when moving it: the jar manifest references
-those runtime dependencies. This is a source-build workflow, not a Maven Central
-coordinate or publication claim.
+not acceptance evidence. Keep `target/lib/` alongside the jar when moving it:
+the jar manifest references those runtime dependencies.
 
-## Historical read and inspect example (archived implementation)
+## Verify with the default reader or the shared engine
 
-In a Java application with the built library and dependencies on its classpath:
+The default `BioHeaders` reader is unchanged. In a Java application with the
+built library and dependencies on its classpath:
 
 ```java
 import java.nio.file.Path;
@@ -61,32 +66,59 @@ System.out.println(result.computedChecksum());
 for (var issue : result.issues()) System.out.println(issue);
 ```
 
-The `verifyFile` call declares `IOException`; catch it or declare it on the
-containing method. Validation findings are returned in `issues()`.
+`verifyFile` declares `IOException`; catch it or declare it on the containing
+method. `BioHeaders` coordinates reading, SHA-512/256 checksum and cited-schema
+validation; inspect issues as well as the boolean. Gzip/BGZF is transport, so
+checksum coverage is against decompressed file bytes. This library verifies
+existing headers rather than writing them. Its optional pinned draft/model lane
+is distinct from released support and from GFF3 feature and biology validation.
 
-`BioHeaders` coordinates reading, checksum and cited-schema validation; inspect
-issues as well as the boolean. Gzip/BGZF is transport, so checksum coverage is
-against decompressed file bytes. This library verifies existing headers rather
-than writing them. Its optional pinned draft/model lane is distinct from
-released support and from GFF3 feature/biology validation.
+To opt in to the shared Rust engine FASTA verification slice through its
+Chicory WebAssembly host:
 
-## Historical support scope
+```java
+import org.fairbioheaders.Options;
 
-The library API example was exercised against the packaged jar and its adjacent
-dependencies: valid plain and gzip files passed, and a modified sequence failed
-the checksum check. This example check is separate from full native acceptance.
+VerifyResult shared = new BioHeaders(
+    Options.builder().enableSharedEngine(true).build())
+    .verifyFile(Path.of("genome.fhr.fasta"));
+```
 
-This guide records source commit `379facafef1356e42d6a1e567453db648a1287ab` (tested source revision, November 20, 2026).
-The build's released header set is FHR 2.1, FHP 1.2 and FHGFF3 1.2 from shared
-v0.6.0. FHT and FHGM recognition at this pin is an explicit historical draft
-lane, not support for the subsequently published v0.7.0/v0.8.0 contracts.
-New specification or toolkit releases do not silently update archived Java support.
-Use the [pinned README](https://github.com/FAIR-bioHeaders/FAIR-bioHeaders-Tools-Java/tree/379facafef1356e42d6a1e567453db648a1287ab/README.md) and
-[capability documentation](https://github.com/FAIR-bioHeaders/FAIR-bioHeaders-Tools-Java/tree/379facafef1356e42d6a1e567453db648a1287ab/docs/) for detailed limits and API guidance.
-The repository is archived; no further development is planned.
+The CLI equivalent is `java -jar target/fair-bioheaders-java-0.1.0-SNAPSHOT.jar verify --shared-engine genome.fhr.fasta`;
+`-Dorg.fairbioheaders.sharedEngine=1` and `FAIR_BIOHEADERS_SHARED_ENGINE=1` are
+also available. This path calls the pinned shared engine, not a new Java engine
+implementation, and adds no JNI or native library. It verifies FASTA only:
+GFA, GFF3, parent-link checks and draft-lane options return structured `engine`
+errors and never silently fall back to the default reader. `Options.defaults()`
+and `new BioHeaders()` keep the historical Java reader. The slice uses
+`FhCore.load()`; compiled-mode `new FhCore(module, true)` behavior is not claimed
+here (see FAIR-bioHeaders-Tools #338).
 
-These are historical commands and API examples, not a claim that a new registry
-artifact was published. Keep file/schema/parent/model verdicts separate and
-never interpret a missing layer as verified. See [all tools](/tools/),
-[Language libraries](/language-libraries/), and
+## Support scope and historical reference
+
+Current `main` is active development. Its exact operations, supported inputs,
+vector counts and open gaps are recorded in the repository's
+[README](https://github.com/FAIR-bioHeaders/FAIR-bioHeaders-Tools-Java#readme),
+[status notes](https://github.com/FAIR-bioHeaders/FAIR-bioHeaders-Tools-Java/blob/main/docs/STATUS.md)
+and
+[capability matrix](https://github.com/FAIR-bioHeaders/FAIR-bioHeaders-Tools-Java/blob/main/docs/CAPABILITY-MATRIX.md).
+The opt-in shared-engine slice is separate from the unchanged default reader and
+does not by itself adopt newer specification contracts. Publishing a
+specification does not silently update a library's pins.
+
+The preserved historical snapshot at source revision
+`379facafef1356e42d6a1e567453db648a1287ab` documents released FHR 2.1, FHP 1.2
+and FHGFF3 1.2 from shared v0.6.0. Its opt-in FHT and FHGM recognition is a
+historical draft lane, not support for the subsequently published v0.7.0/v0.8.0
+contracts. New specification or toolkit releases do not silently update archived
+Java support. Use the
+[pinned README](https://github.com/FAIR-bioHeaders/FAIR-bioHeaders-Tools-Java/tree/379facafef1356e42d6a1e567453db648a1287ab/README.md)
+and
+[capability documentation](https://github.com/FAIR-bioHeaders/FAIR-bioHeaders-Tools-Java/tree/379facafef1356e42d6a1e567453db648a1287ab/docs/)
+for detailed historical limits and API guidance.
+
+These are starting commands and API examples, not a claim that a new Maven
+Central artifact or Java release was published. Keep file, schema, parent and
+model verdicts separate and never interpret a missing layer as verified. See
+[all tools](/tools/), [Language libraries](/language-libraries/), and
 [the browser lesson](/metadata-viewer/) for other workflows.

@@ -1,7 +1,7 @@
 ---
 title: "Language libraries"
 permalink: /language-libraries/
-excerpt: "Choose an active FAIR BioHeaders library for Python, R, JavaScript or Julia, then follow its setup and API guide; the Java implementation is an archived historical reference."
+excerpt: "Choose an active FAIR BioHeaders library for Python, R, JavaScript, Java or Julia, then follow its setup and API guide."
 ---
 
 Use FAIR BioHeaders from the language you already work in. Start with a guide
@@ -17,19 +17,22 @@ using the data. A successful read is different from a verified file checksum.
 | Python | [Toolkit setup and commands](/tools/) | Published `fair-bioheaders` 0.13.1 from PyPI | Write, combine, validate, verify, strip and convert supported headers |
 | R | [R setup and API](/tools/r/) | Pinned source package; R dependencies, a C compiler and zlib headers | Read headers, inspect metadata and check schemas or checksums |
 | JavaScript | [Node.js setup and API](/tools/javascript/) | Pinned Git source installed with npm; Node.js 20 or later | Async read, validate and verify files, or strip headers with explicit resource/output controls |
-| Java — archived | [Java setup and API (archived)](/tools/java/) | Historical pinned source build (JDK 17+, Maven wrapper); retained for reference | Historical read/verify JVM library and CLI; no longer actively developed or supported |
+| Java | [Java setup and API](/tools/java/) | Pinned source build (JDK 17+, Maven wrapper); the opt-in shared engine also installs the verified `fair-bioheaders-core-wasm` 0.9.0 release artifact locally | Default read/verify JVM library and CLI; opt-in FASTA verification on the shared Rust engine through Chicory |
 | Julia | [Julia setup and API](/tools/julia/) | Pinned source package; Julia 1.12 or later | Read metadata and verify file headers |
 
 </div>
 
-The R, Node.js and Julia guides describe tested source revisions, **not new
-CRAN, npm-registry or Julia General releases of the wrapper packages**. The
-JavaScript guide installs its wrapper from a pinned Git revision; the wrapper is
-not published to npm, although its exact-pinned runtime dependency
-`@fair-bioheaders/core` 0.9.0 is published on npm. The Java guide is retained as an
-archived historical reference and is no longer actively developed or supported;
-it is not a Maven Central publication claim. Keep a guide's exact revision until
-you have reviewed and tested an update. Build success alone is not conformance evidence.
+The R, Node.js, Java and Julia guides describe tested source revisions,
+**not new CRAN, npm-registry, Maven Central or Julia General releases of the
+wrapper packages**. The JavaScript guide installs its wrapper from a pinned Git
+revision; the wrapper is not published to npm, although its exact-pinned runtime
+dependency `@fair-bioheaders/core` 0.9.0 is published on npm. The Java guide is
+under active development and uses a pinned source build; its optional shared
+engine depends on `io.github.fair-bioheaders:fair-bioheaders-core-wasm:0.9.0`,
+whose Maven Central publication is pending and which is digest-verified and
+installed locally from the official `core-v0.9.0` release. Keep a guide's exact
+revision until you have reviewed and tested an update. Build success alone is not
+conformance evidence.
 
 For Python API details, see the
 [toolkit's Python guide](https://github.com/FAIR-bioHeaders/FAIR-bioHeaders-Tools/blob/v0.13.1/README.md).
@@ -45,10 +48,12 @@ It does not implement native FHGM; its optional historical FHT/FHGM draft lane a
 FHGM model reporting run separately in JavaScript behind an explicit opt-in. The R
 and Julia guides pin readers for **FHR 2.1, FHP 1.2 and FHGFF3 1.2**, based on
 shared v0.6.0; their optional historical FHT/FHGM lanes are separate from support
-for the later published contracts. The archived Java guide documents a historical
-FHR 2.1/FHP 1.2/FHGFF3 1.2 build; it is not updated for newer contracts and should
-not be treated as current support. Publishing a specification does not update a
-library automatically.
+for the later published contracts. The Java guide is under active development: its
+unchanged default reader documents the historical FHR 2.1/FHP 1.2/FHGFF3 1.2 build,
+while its opt-in shared-engine slice verifies FASTA through the pinned engine 0.9.0
+and rejects non-FASTA containers, parent-link requests and draft-lane options as
+structured errors. It does not silently adopt newer contracts or claim full engine
+capability. Publishing a specification does not update a library automatically.
 
 The Python toolkit 0.13.1 supports published FHT 1.0 without a development flag.
 Its native FHGM model checker remains an explicit opt-in with separate results.

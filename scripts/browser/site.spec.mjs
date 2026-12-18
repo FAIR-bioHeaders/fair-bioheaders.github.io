@@ -263,6 +263,19 @@ for (const [language, { revision, boundary }] of Object.entries({
   });
 }
 
+test('the Java guide documents active development, archival lineage, and unpublished Maven artifacts', async ({ page }) => {
+  await openPage(page, '/tools/java/');
+  const content = page.locator('.page__content');
+  await expect(content).toContainText('Active development');
+  await expect(content).toContainText('reactivated');
+  await expect(content).toContainText('archival-2026-11');
+  await expect(content).toContainText('10.5281/zenodo.24943920');
+  await expect(content).toContainText('Maven Central');
+  await expect(content).toContainText('enableSharedEngine(true)');
+  await expect(content).toContainText('--shared-engine');
+  await expect(content).not.toContainText('no longer actively developed or supported');
+});
+
 test.describe('Dimensions citation badge', () => {
   const BADGE_PAGES = [
     '/publications/',

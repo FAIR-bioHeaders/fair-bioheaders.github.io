@@ -1,10 +1,14 @@
 # Language library hub and current workflow
 
 `/language-libraries/` provides a human-facing route to Python and the existing
-R/Node.js/Julia setup/API guides, plus the archived Java historical reference.
-Its table distinguishes published Python installation from the native guides'
-tested Git source builds. It does not repin those guides, expand their supported
-schemas or assert registry releases.
+R/Node.js/Java/Julia setup/API guides. Its table distinguishes published Python
+installation from the native guides' tested Git source builds. The Java guide is
+under active development (reactivated 2026-12-18) and documents an opt-in shared
+Rust engine FASTA verification slice through Chicory using the locally installed
+`fair-bioheaders-core-wasm` 0.9.0 release artifact; it claims no Maven Central
+release or new tag and preserves the historical snapshot/DOI separately. It does
+not repin those guides, expand their supported schemas or assert registry
+releases.
 The hub lives under the Tools dropdown and is linked throughout `/guide/`.
 
 The current FHR-only guide recipe replaces the historical fhr0.3.3 walkthrough.

@@ -14,6 +14,7 @@ test('the guide leads to the library hub and every language has a setup route', 
   const wrapped = await page.locator('.language-library-table th').first().evaluate(node => { const range = document.createRange(); range.selectNodeContents(node); return range.getClientRects().length; });
   expect(wrapped).toBe(1);
   await expect(page.locator('.language-library-table td').filter({ hasText: /^JavaScript$/ })).toBeVisible();
+  await expect(page.locator('.language-library-table td').filter({ hasText: /^Java$/ })).toBeVisible();
 });
 
 for (const theme of ['light', 'dark']) test(`hub is accessible at page-load theme ${theme}`, async ({ page }, info) => {

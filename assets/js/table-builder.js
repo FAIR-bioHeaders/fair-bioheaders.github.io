@@ -75,12 +75,14 @@
     ],
     FHGFF3: [
       { type: 'FHGFF3', release: 'v0.6.0', declares: '1.2', snapshot: 'fhgff3-v0.6.0.json',
+        engine: { file: 'fhgff3-1.2.json', sha256: '1942be4cefc8b3a2537942c2252b45fbcef87a5532486e4fd0f5d4c540e0fbf9' },
         aliases: [
           'https://w3id.org/fair-bioheaders/fhgff3/v0.6.0',
           'https://w3id.org/fair-bioheaders/fhgff3/v0.6.0/',
           SHARED_RAW + 'v0.6.0/fhgff3.json'
         ] },
       { type: 'FHGFF3', release: 'v0.4.0', declares: '1.0', snapshot: 'fhgff3-v0.4.0.json',
+        engine: { file: 'fhgff3-1.0.json', sha256: 'f89635f252f6e204944de99e6c40bad1b0c9b37af5108fce05ee63f6dfd40bbd' },
         aliases: [
           'https://w3id.org/fair-bioheaders/fhgff3/v0.4.0',
           'https://w3id.org/fair-bioheaders/fhgff3/v0.4.0/',
@@ -1617,9 +1619,12 @@
     }
     preview.ready = true;
     toggleDownloads(true);
+    var headerOnly = shared && entry.type === 'FHGFF3' ?
+      ' Header metadata only: GFF3 feature rows, FHGM model records, species ' +
+      'consistency and file integrity are not checked here.' : '';
     setStatus('Structural validation passed against ' + contractLabel(entry) +
       (shared ? '. The local engine checked metadata only' : '') +
-      '. The checksum is not verified against any file.', 'ok');
+      '. The checksum is not verified against any file.' + headerOnly, 'ok');
   }
 
   function contractLabel(entry) {

@@ -872,13 +872,20 @@ test('browser engine agrees with export guards on the selected FHR contract', as
     ['checksum', { checksum: 'A'.repeat(43) }],
     ['taxon.uri', { taxon: { ...base.taxon, uri: 'https://example.org/a b' } }],
     ['dateCreated', { dateCreated: '2026-02-29' }],
-    ['vitalStats.gcContent', { vitalStats: { gcContent: '1e-400' } }],
+    ['vitalStats.gcContent', { vitalStats: { ...base.vitalStats, gcContent: '1e-400' } }],
     ['x-site-builder', { schemaVersion: '2.0', 'x-site-builder': 'baseline probe' }]
   ]) {
     const record = { ...base, ...change };
     assert.ok(tb.validateRecord(record, fhrCurrent).some(e => e.path.join('.') === path), path);
+    if (path === 'vitalStats.gcContent') {
+      const restored = { ...record.vitalStats, gcContent: base.vitalStats.gcContent };
+      assert.deepEqual(restored, base.vitalStats);
+    }
     const reading = await validateMetadata(record);
     assert.equal(reading.outcome, 'invalid', path);
+    if (path === 'vitalStats.gcContent') {
+      assert.deepEqual(reading.diagnostics.map(d => d.jsonPointer), ['/vitalStats/gcContent']);
+    }
     assert.ok(readingIssues(reading, record).length, path);
   }
   const valid = await validateMetadata(base);

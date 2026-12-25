@@ -2,7 +2,7 @@
 // compatible core and their notices. No bundler or upstream source transformations.
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -36,11 +36,14 @@ for (const name of ['index.js', 'fhcore.wasm', 'CPYTHON-3.13.16-LICENSE.txt',
   assets.set(name, readFileSync(join(core, name)));
 }
 assert.equal(sha(assets.get('fhcore.wasm')), ENGINE_PIN.wasmSha256);
-if (!check) mkdirSync(output, { recursive: true });
+if (check) assert.ok(existsSync(output), 'asset mismatch: missing directory ' + output);
+else mkdirSync(output, { recursive: true });
 for (const [name, bytes] of assets) {
   const dest = join(output, name);
-  if (check) assert.equal(sha(readFileSync(dest)), sha(bytes), 'asset mismatch: ' + name);
-  else writeFileSync(dest, bytes);
+  if (check) {
+    assert.ok(existsSync(dest), 'asset mismatch: missing ' + name);
+    assert.equal(sha(readFileSync(dest)), sha(bytes), 'asset mismatch: ' + name);
+  } else writeFileSync(dest, bytes);
   console.log(name, bytes.length, sha(bytes));
 }
 assert.deepEqual(readdirSync(output).sort(), [...assets.keys()].sort());

@@ -395,10 +395,10 @@ structural tripwire over this repository's bytes and bindings — it is not a
 toolkit round trip, and the dated 0.11.0/0.12.0 local procedure above stays
 the authority for released-runtime acceptance.
 
-### Local FHR engine (website #114)
+### Local FHR and FHP engine (website #114 and #116)
 
-Only a locally exportable FHR v0.6.0 draft (schemaVersion 2.1) triggers the
-first engine download. On HTTPS or loopback, the table builder dynamically
+The first locally exportable FHR v0.6.0 or FHP v0.6.0/v0.4.0 draft triggers
+one shared engine download. On HTTPS or loopback, the table builder dynamically
 loads `assets/js/table-engine.mjs`. Its import map resolves the public
 `fair-bioheaders/browser` entry and core glue under `assets/metadata/8c435ad3/`.
 The twelve committed upstream files include both licences and all core notices.
@@ -414,8 +414,12 @@ store is involved.
 | `fhcore.wasm` | 5,147,444 bytes, SHA-256 `058ed7eba15572e6ec3d1d48b023e5eb387b7a5e8c3ad0a426c28e4140ea79b8` |
 | Bundle | `fhb-e4069b5663d5922e`, Specification `72cb46b98160ecc7a7f20ef579a6879d5030c40b` |
 | FHR snapshot and selected `fhr-2.1.json` | SHA-256 `694ab5afaf8c3743eacf9e2aacb5551f7cbe37073b6f4afc3ae4a65b47f9d4df` |
+| FHP v0.6.0 and selected `fhp-1.2.json` | SHA-256 `92a0b3cbcfe69939ebfaac69f0c5958ce426c005873efe8d3e3eb0fc0dab6de5` |
+| FHP v0.4.0 and selected `fhp-1.0.json` | SHA-256 `e3f8f45260b833f931644e87ff7530cb9b4151e67094023dd96edde9a1d90366` |
 
-The site checks the snapshot and Wasm digests before configuration. The wrapper
+The site retains the raw bytes for each engine-enabled release in memory.
+It hashes the selected snapshot on each generation, including after a profile
+switch, and verifies Wasm before configuring the shared engine. The wrapper
 checks the engine identity. The page checks the bundle and per-reading selection.
 It requires positive results from `validateMetadata` on the exact record and its
 YAML. HTML still omits extension fields from microdata. Local form errors
@@ -434,6 +438,14 @@ uses the same released example and mutations in `scripts/test_table_builder.mjs`
 | 9007199254740993 | The original form rounded it. The engine accepts exact JSON with a precision warning. The new form preserves the input as draft text and refuses download. This is a browser limit, not a schema maximum. |
 | Stale result, unavailable module, wrong bytes, unknown selection, refusal without detailed diagnostics | No grant. Repeat Validate / Generate after correcting the input or restoring the local assets. |
 
+**FHP.** Test all six aliases against the corresponding engine file and digest.
+The dotted BUSCO lineage is valid in 1.2 and rejected in 1.0. The FHP microdata
+itemtype stays fixed independently of the cited schema. The form preserves an
+unsafe or fractional count as draft text for correction, including decimals
+that JavaScript would round to an integer. A precision diagnostic blocks export
+even on a positive schema result. Test a modified snapshot in both directions
+after warming the engine and a late YAML response after changing releases.
+
 **Build and verify.** Use Node 24 and `npm ci --ignore-scripts`. The lock binds
 both downloads by SHA-512. Run `npm run build:engine` to regenerate the local
 copies and `npm run build:engine -- --check` to check every file and the inventory.
@@ -449,13 +461,13 @@ Update the lock, generator revision, versioned asset directory, import map,
 attributes, host pins and test expectations in one change. Verify the browser
 graph and licences, regenerate, compare the same cases and remeasure the
 actual built page on all three engines. Explicitly review selection drift.
-Before landing, confirm #42 has landed with equivalent bytes or requalify the
-replacement. For rollback, revert the integration as one reviewed change
-(including the lock and assets) to restore the previous local builder.
+The reviewed #42 tree landed at `093394cc8ec8c47f18a0035e7da00ea7a3b6e02c`.
+To roll back FHP, revert the #116 integration in a reviewed PR and recheck
+FHR against the #115 baseline. Both families share the same pinned assets.
 Never auto-fallback on a failed validation. Pages publication requires separate
 authorisation. After publication check the live asset paths, content types,
 hashes, first and repeat generation, edit invalidation and both downloads
-with synthetic data before closing #114.
+with synthetic data before closing the relevant issue.
 
 ### Builder draft paths and schema loading
 

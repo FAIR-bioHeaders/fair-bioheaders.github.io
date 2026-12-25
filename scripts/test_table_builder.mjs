@@ -860,12 +860,13 @@ test('browser engine agrees with export guards on the selected FHR contract', as
   const engine = await configureEngine({ wasm, coreVersion: '0.9.0' });
   assert.equal(engine.bundleId, 'fhb-e4069b5663d5922e');
   const base = fhrExample();
-  for (const schema of tb.selectRelease(base.schema).aliases) {
+  const entry = tb.selectRelease(base.schema);
+  for (const schema of entry.aliases) {
     const record = { ...base, schema, 'x-site-builder': 'baseline probe' };
     const reading = await validateMetadata(record);
     assert.deepEqual(tb.validateRecord(record, fhrCurrent), []);
     assert.equal(reading.selection.schemaSha256, sha256(read('../assets/schema/fhr-v0.6.0.json')));
-    assert.deepEqual(readingIssues(reading, record), []);
+    assert.deepEqual(readingIssues(reading, record, entry), []);
   }
   for (const [path, change] of [
     ['checksum', { checksum: 'A'.repeat(42) + 'B=' }],
@@ -886,7 +887,7 @@ test('browser engine agrees with export guards on the selected FHR contract', as
     if (path === 'vitalStats.gcContent') {
       assert.deepEqual(reading.diagnostics.map(d => d.jsonPointer), ['/vitalStats/gcContent']);
     }
-    assert.ok(readingIssues(reading, record).length, path);
+    assert.ok(readingIssues(reading, record, entry).length, path);
   }
   const valid = await validateMetadata(base);
   for (const bad of [
@@ -897,18 +898,78 @@ test('browser engine agrees with export guards on the selected FHR contract', as
     { ...valid, selection: { ...valid.selection, schemaSha256: 'wrong' } },
     { ...valid, selection: { ...valid.selection, draft: true } },
     await validateMetadata('{'), await validateMetadata({ ...base, schema: base.schema.replace('v0.6.0', 'v99.0.0') })
-  ]) assert.ok(readingIssues(bad, base).length);
+  ]) assert.ok(readingIssues(bad, base, entry).length);
 
   // An engine-supported release outside the builder's explicit list stays unavailable.
   const other = { ...base, schema: base.schema.replace('v0.6.0', 'v0.5.0') };
-  assert.equal(tb.selectRelease(other.schema), null);
+  const unavailable = tb.selectRelease(other.schema);
+  assert.equal(unavailable, null);
   const older = await validateMetadata(other);
   assert.equal(older.valid, true);
-  assert.ok(readingIssues(older, other).length);
+  assert.ok(readingIssues(older, other, unavailable).length);
+  assert.ok(readingIssues(older, other, entry).length); // Incorrectly reused current entry.
   const raw = JSON.stringify(base).replace('"totalBasePairs":16', '"totalBasePairs":9007199254740993');
   const large = await validateMetadata(raw);
   assert.equal(large.valid, true);
   assert.ok(large.warnings.some(w => w.includes('9007199254740993')));
-  assert.deepEqual(readingIssues(large, base)[0].path, ['vitalStats', 'totalBasePairs']);
+  assert.deepEqual(readingIssues(large, base, entry)[0].path, ['vitalStats', 'totalBasePairs']);
   assert.ok(tb.validateRecord(JSON.parse(raw), fhrCurrent).some(e => e.kind === 'unsupported-value'));
+});
+
+test('FHP engine binds all six citations to the exact snapshot for object and YAML', async () => {
+  await configureEngine({ wasm: readFileSync(require.resolve('@fair-bioheaders/core/fhcore.wasm')), coreVersion: '0.9.0' });
+  const examples = ['rich-database.fhp.json', 'rich-mixed-canonical.fhp.yaml', 'dotted-lineage.fhp.yaml'];
+  assert.deepEqual(tb.RELEASES.FHP.map(e => [e.release, e.aliases.length]), [['v0.6.0', 3], ['v0.4.0', 3]]);
+  for (const entry of tb.RELEASES.FHP) {
+    const snapshot = snapshots[entry.snapshot];
+    assert.equal(entry.engine.sha256, sha256(read('../assets/schema/' + entry.snapshot)));
+    for (const schema of entry.aliases) {
+      for (const file of examples) {
+        const base = parse(read('./fixtures/family-v0.6.0/' + file).toString());
+        const record = { ...base, schema, schemaVersion: entry.declares };
+        const dottedLegacy = file.startsWith('dotted-') && entry.declares === '1.0';
+        const local = tb.validateRecord(record, snapshot);
+        assert.deepEqual(local.map(e => e.path.join('.')), dottedLegacy ? ['completeness.lineageDataset'] : []);
+        const yaml = tb.toYaml(record, snapshot);
+        assert.deepEqual(parse(yaml), record);
+        for (const result of [await validateMetadata(record), await validateMetadata(yaml, { format: 'yaml' })]) {
+          assert.equal(result.selection.release, entry.release);
+          assert.equal(result.selection.schemaSha256, entry.engine.sha256);
+          assert.equal(result.outcome, dottedLegacy ? 'invalid' : 'valid');
+          assert.equal(readingIssues(result, record, entry).length > 0, dottedLegacy);
+        }
+      }
+    }
+  }
+});
+
+test('FHP refusals, identity changes and precision warnings prevent export', async () => {
+  await configureEngine({ wasm: readFileSync(require.resolve('@fair-bioheaders/core/fhcore.wasm')), coreVersion: '0.9.0' });
+  const base = parse(read('./fixtures/family-v0.6.0/rich-mixed-canonical.fhp.yaml').toString());
+  const entry = tb.selectRelease(base.schema);
+  const valid = await validateMetadata(base);
+  assert.deepEqual(readingIssues(valid, base, entry), []);
+  for (const change of [{ type: 'FHR' }, { release: 'v0.4.0' }, { draft: true },
+    { schemaFile: 'fhp-1.0.json' }, { schemaSha256: 'wrong' }]) {
+    assert.ok(readingIssues({ ...valid, selection: { ...valid.selection, ...change } }, base, entry).length);
+  }
+  for (const change of [
+    { checksum: 'A'.repeat(42) + 'B=' },
+    { derivedFrom: [{ ...base.derivedFrom[0], checksum: 'A'.repeat(42) + 'B=' }] },
+    { dateCreated: '2026-02-29' }, { taxon: { ...base.taxon, uri: 'https://example.org/a b' } },
+  ]) {
+    const record = { ...base, ...change };
+    assert.ok(tb.validateRecord(record, snapshots[entry.snapshot]).length, JSON.stringify(change));
+    assert.ok(readingIssues(await validateMetadata(record), record, entry).length);
+  }
+  const unknown = { ...base, schema: base.schema.replace('v0.6.0', 'v99.0.0') };
+  assert.equal(tb.selectRelease(unknown.schema), null);
+  assert.ok(readingIssues(valid, unknown, entry).length);
+  assert.ok(readingIssues(await validateMetadata(unknown), unknown, entry).length);
+  const record = { ...base, 'x-extra': { count: 2 ** 53 } };
+  const warning = await validateMetadata(record);
+  assert.equal(warning.valid, true);
+  assert.ok(warning.diagnostics.some(d => d.code === 'PRECISION.integer'));
+  assert.deepEqual(readingIssues(warning, record, entry)[0].path, ['x-extra', 'count']);
+  assert.ok(tb.validateRecord(record, snapshots[entry.snapshot]).some(e => e.kind === 'unsupported-value'));
 });

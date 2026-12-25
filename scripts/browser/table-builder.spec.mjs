@@ -828,3 +828,41 @@ test('FHP keeps the draft after a missing Wasm response and retries locally', as
   await page.fill('#tb-proteome', 'Another draft');
   await refused(page);
 });
+
+test('integer drafts reject whitespace and rounded fractions across profiles', async ({ page }) => {
+  await currentFhr(page);
+  for (const [profile, id] of [
+    ['FHR', 'vitalStats-totalBasePairs'], ['FHT', 'vitalStats-totalTranscripts'],
+    ['FHGFF3', 'featureCounts-0-count'], ['FHP', 'sequenceStats-sequenceCount']
+  ]) {
+    if (profile !== 'FHR') await page.selectOption('#tb-profile', profile);
+    if (profile === 'FHGFF3') {
+      // Satisfy the carrier's root anyOf before checking nested counts.
+      await page.fill('#tb-genomeReference-accession', 'SYNTHETIC_ASSEMBLY.1');
+      await page.fill('#tb-genomeReference-seqcol-id', 'S'.repeat(32));
+      await page.click('#tb-add-featureCounts');
+      await page.fill('#tb-featureCounts-0-featureType', 'gene');
+    }
+    const count = page.locator('#tb-' + id);
+    await count.fill('5.0000000000000001');
+    await page.click('#tb-generate');
+    await expect(count).toHaveAttribute('aria-invalid', 'true');
+    await expect(page.locator('#tb-yaml-source')).toContainText('5.0000000000000001');
+    await refused(page);
+  }
+  const count = page.locator('#tb-sequenceStats-sequenceCount');
+  // Native number inputs sanitise whitespace. Force the boundary case at
+  // the input listener to test the conversion even without that protection.
+  await count.evaluate(el => {
+    Object.defineProperty(el, 'value', { configurable: true, value: '   ' });
+    el.dispatchEvent(new Event('input', { bubbles: true }));
+    delete el.value;
+  });
+  await page.click('#tb-generate');
+  await expect(count).toHaveAttribute('aria-invalid', 'true');
+  await expect(page.locator('#tb-yaml-source')).not.toContainText('sequenceCount: 0');
+  await count.fill('500e-2');
+  await page.click('#tb-generate');
+  await expect(count).not.toHaveAttribute('aria-invalid', 'true');
+  await expect(page.locator('#tb-yaml-source')).toContainText('sequenceCount: 5');
+});

@@ -487,7 +487,11 @@
     if (schema.type) {
       var types = Array.isArray(schema.type) ? schema.type : [schema.type];
       if (!types.some(function (type) { return typeMatches(value, type); })) {
-        errors.push({ path: path, message: 'expected ' + types.join(' or ') + ', got ' + jsonType(value) });
+        var message = 'expected ' + types.join(' or ') + ', got ' + jsonType(value);
+        if (schema.type === 'integer' && typeof value === 'string' && !Number.isSafeInteger(Number(value))) {
+          message += '. Browser cannot preserve this value as a safe integer';
+        }
+        errors.push({ path: path, message: message });
         return;
       }
     }
@@ -1198,6 +1202,21 @@
     return row;
   }
 
+  // Keep unrepresentable counts as draft text so validation blocks export.
+  // Number() alone can turn whitespace into zero or round a fraction to an
+  // integer. Count the original decimal places including exponent notation.
+  function integerDraft(text) {
+    if (!text.trim()) return text;
+    var number = Number(text);
+    if (!Number.isSafeInteger(number)) return text;
+    var parts = text.split(/[eE]/);
+    var fraction = parts[0].split('.')[1] || '';
+    var places = fraction.length - Number(parts[1] || 0);
+    if (places <= 0) return number;
+    var digits = parts[0].replace(/[-.]/g, '');
+    return /[1-9]/.test(digits.slice(-places)) ? text : number;
+  }
+
   function objectField(field, object) {
     var wrap = el('fieldset', { class: 'tb-object', id: fieldId(field.path), tabindex: '-1' });
     wrap.appendChild(el('legend', { text: field.label }));
@@ -1207,7 +1226,8 @@
         return object[sub.name] === undefined ? '' : object[sub.name];
       }, function (value) {
         if (value === '') delete object[sub.name];
-        else if (sub.kind === 'number' || sub.kind === 'integer') {
+        else if (sub.kind === 'integer') object[sub.name] = integerDraft(value);
+        else if (sub.kind === 'number') {
           var number = Number(value);
           var underflow = number === 0 && /[1-9]/.test(value.split(/[eE]/)[0]);
           // Retain unsafe input as draft text. Never validate or export a rounded count.
@@ -1306,7 +1326,9 @@
           fieldset.appendChild(scalarField(field,
             function () { return state[field.path] === undefined ? '' : state[field.path]; },
             function (value) {
-              if (field.kind === 'number' || field.kind === 'integer') {
+              if (field.kind === 'integer') {
+                state[field.path] = integerDraft(value);
+              } else if (field.kind === 'number') {
                 state[field.path] = value === '' ? '' : Number(value);
               } else {
                 state[field.path] = value;
@@ -1348,18 +1370,6 @@
     return snapshots[contractFile()] || null;
   }
 
-
-  // Number() can round a fractional count to a safe integer. Check the
-  // original decimal places (including exponent notation) before discarding text.
-  function exactCount(text, number) {
-    if (!Number.isSafeInteger(number)) return false;
-    var parts = String(text).split(/[eE]/);
-    var fraction = parts[0].split('.')[1] || '';
-    var places = fraction.length - Number(parts[1] || 0);
-    if (places <= 0) return true;
-    var digits = parts[0].replace(/[-.]/g, '');
-    return !/[1-9]/.test(digits.slice(-places));
-  }
 
   // The released family contracts define these groups; field types, vocabulary,
   // descriptions and requiredness are read from the fixed local schema.
@@ -1426,16 +1436,16 @@
         list.appendChild(add); return list;
       }
       return scalarField(definition, function () { return parent[key] === undefined ? '' : parent[key]; }, function (value) {
-        var number = Number(value);
-        if (activeType === 'FHP' && node.type === 'integer' && value !== '' && !exactCount(value, number)) {
-          parent[key] = value;
+        if (node.type === 'integer') {
+          parent[key] = integerDraft(value);
           return;
         }
+        var number = Number(value);
         var mantissa = String(value).split(/[eE]/)[0];
         var underflow = number === 0 && /[1-9]/.test(mantissa);
         // Preserve unrepresentable input as text so validation refuses it rather
         // than silently exporting zero after numeric underflow.
-        parent[key] = value !== '' && (node.type === 'integer' || node.type === 'number') && !underflow ? number : value;
+        parent[key] = value !== '' && node.type === 'number' && !underflow ? number : value;
       });
     }
     sections.forEach(function (section) {

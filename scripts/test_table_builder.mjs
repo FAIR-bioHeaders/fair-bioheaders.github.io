@@ -902,10 +902,12 @@ test('browser engine agrees with export guards on the selected FHR contract', as
 
   // An engine-supported release outside the builder's explicit list stays unavailable.
   const other = { ...base, schema: base.schema.replace('v0.6.0', 'v0.5.0') };
-  assert.equal(tb.selectRelease(other.schema), null);
+  const unavailable = tb.selectRelease(other.schema);
+  assert.equal(unavailable, null);
   const older = await validateMetadata(other);
   assert.equal(older.valid, true);
-  assert.ok(readingIssues(older, other, entry).length);
+  assert.ok(readingIssues(older, other, unavailable).length);
+  assert.ok(readingIssues(older, other, entry).length); // Incorrectly reused current entry.
   const raw = JSON.stringify(base).replace('"totalBasePairs":16', '"totalBasePairs":9007199254740993');
   const large = await validateMetadata(raw);
   assert.equal(large.valid, true);

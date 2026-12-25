@@ -85,11 +85,11 @@ it uses the FHP itemtype, never the FHR one.
 ## Related guidance
 
 - [Using FH*](/guide/) and the [family overview](/specifications/).
-- [Table builder](/table-builder/) — builds and structurally validates FHP records
-  from its pinned v0.6.0 snapshot (`schemaVersion` `1.2`), including dotted BUSCO
-  dataset versions and `x-` extension fields in the YAML export; the pinned v0.4.0
-  (`1.0`) snapshot stays selectable. The remaining builder gates are tracked in
-  [issue #15](https://github.com/FAIR-bioHeaders/fair-bioheaders.github.io/issues/15).
+- The [table builder](/table-builder/) checks the record and YAML locally for
+  v0.6.0 (`schemaVersion` `1.2`) and v0.4.0 (`1.0`). Use the release your
+  record cites. A dotted BUSCO dataset version can pass 1.2 and fail 1.0.
+  The 1.2 YAML export preserves `x-` extensions. To check file integrity,
+  verify the protein FASTA separately.
 - [Resources & citation](/resources/) for repositories and citation records.
 - [docs/FHP.md](https://github.com/FAIR-bioHeaders/FAIR-bioHeaders-Specification/blob/main/docs/FHP.md),
   the [FORMAT rules](https://github.com/FAIR-bioHeaders/FAIR-bioHeaders-Specification/blob/main/docs/FORMAT.md)

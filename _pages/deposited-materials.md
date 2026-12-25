@@ -12,6 +12,14 @@ This page lists only materials whose public record identity, version, destinatio
 and publication state have been verified. Planned or held material is not listed
 as deposited.
 
+## How to cite a deposit
+
+Use the version DOI for the exact release you ran. A concept DOI groups
+multiple versions. For example, the Rust core and the historical toolkit
+share a Zenodo concept, while the Python toolkit now has its own.
+See the [full release index](https://github.com/FAIR-bioHeaders/FHR-Citation/blob/main/docs/EXTERNAL-DEPOSITS.md)
+for earlier versions and workflow archives.
+
 ## Verified deposited materials
 
 | Resource | Link | Description |
@@ -25,9 +33,7 @@ Candidates and routing decisions are tracked in
 [issue #311](https://github.com/FAIR-bioHeaders/FAIR-bioHeaders-Specification/issues/311);
 the Zenodo DOI and community ledger is tracked in
 [issue #299](https://github.com/FAIR-bioHeaders/FAIR-bioHeaders-Specification/issues/299).
-These include the gff3-validator first Zenodo deposit, further Nextflow releases,
-first releases for the language libraries, the Janeway plugin pilot release,
-K-REx grey-literature reports, CaltechDATA pilot data, and the separate Fulcrum
-book lane. Specification v0.7.0 and toolkit v0.12.0 are already published and
-listed above; the historical Java snapshot is listed above at its verified
-archival DOI. None of these is a published deposit until its record is verified.
+
+The Rust migration report is a K-REx candidate. The microPublication
+pilot follows a separate CaltechDATA process. Neither appears in the table
+until its public record can be verified.

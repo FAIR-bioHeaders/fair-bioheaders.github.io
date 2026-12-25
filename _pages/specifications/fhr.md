@@ -67,7 +67,9 @@ Four different questions get four different answers. Do not merge them.
    extension keys. This says nothing about whether the values are true or the file
    intact. On this site, the [table builder](/table-builder/) performs structural
    validation against its pinned v0.6.0 snapshot, and against its pinned v0.4.0 and
-   v0.3.1 snapshots when a record cites them.
+   v0.3.1 snapshots when a record cites them. For v0.6.0 (schema 2.1), the
+   [browser engine](/tools/javascript/#browser-metadata-checks) also checks
+   the record and the generated YAML before download.
 2. **File checksum verification.** `bioheaders verify` recomputes SHA-512/256 over
    the exact bytes of the FASTA or GFA, excluding the root `;~checksum:` or
    `#~checksum:` line, and compares it with the header's `checksum`. It proves the

@@ -108,7 +108,13 @@ For direct use of the specification or converter, cite the resource in the [proj
 
 These are concept DOIs, which group releases. For reproducible use of a specific release, select its version DOI from the Zenodo record. See [FHR Citation](https://github.com/FAIR-bioHeaders/FHR-Citation) for maintained metadata and [downloadable BibTeX](https://github.com/FAIR-bioHeaders/FHR-Citation/blob/main/citation.bib).
 
-To assemble a metadata record and a readable table in the browser, use the [FHR table builder](/table-builder/).
+[K-REx hosts the paper and its supplementary files](https://hdl.handle.net/2097/47609).
+
+## Prepare a record in your browser
+
+Use the [file header builder](/table-builder/) for a genome, protein set,
+transcriptome or annotation file. To describe one gene model within an
+annotation, use the [FHGM model record builder](/fhgm-builder/).
 
 ## Language libraries
 

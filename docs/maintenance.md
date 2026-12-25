@@ -418,6 +418,7 @@ store is involved.
 | FHP v0.4.0 and selected `fhp-1.0.json` | SHA-256 `e3f8f45260b833f931644e87ff7530cb9b4151e67094023dd96edde9a1d90366` |
 | FHGFF3 v0.6.0 and selected `fhgff3-1.2.json` | SHA-256 `1942be4cefc8b3a2537942c2252b45fbcef87a5532486e4fd0f5d4c540e0fbf9` |
 | FHGFF3 v0.4.0 and selected `fhgff3-1.0.json` | SHA-256 `f89635f252f6e204944de99e6c40bad1b0c9b37af5108fce05ee63f6dfd40bbd` |
+| FHT v0.7.0 and selected `fht-1.0.json` | SHA-256 `082b0790b7878940c4496c97d7485e32c65de8ba75ecc080e53f04fb44251a43` |
 
 The site retains the raw bytes for each engine-enabled release in memory.
 It hashes the selected snapshot on each generation, including after a profile
@@ -457,6 +458,18 @@ form by the engine even when the schema pattern matches. `featureCounts[].count`
 carries the same precision guard as the FHR vital statistics. Test the modified
 snapshot in both directions after warming the engine on FHP, and a late YAML
 reading after a release switch.
+**FHT (website #118).** The three released v0.7.0 aliases (w3id with and
+without slash, shared raw tag) export only through the shared engine against
+the frozen snapshot above; the seven released examples cover all three for both
+the record and its YAML. The shared raw-main URL `main/fht.json` is a moving
+citation: rule V1 gives it whatever release the reader holds at read time
+(measured 2026-12-25 on the pinned engine: current `v0.8.0`, byte-identical
+`fht-1.0.json` to v0.7.0 - a dated observation, never a runtime claim). The
+table builder recognises such drafts, checks them against the frozen snapshot
+for feedback only, never offers the URL as a choice, and blocks downloads until
+an exact released alias is cited; the citation in the draft is never rewritten.
+The independent V7 draft demonstration stays on the candidate page against the
+owning repository's raw-main URL and is unaffected by the table builder rules.
 
 **Build and verify.** Use Node 24 and `npm ci --ignore-scripts`. The lock binds
 both downloads by SHA-512. Run `npm run build:engine` to regenerate the local

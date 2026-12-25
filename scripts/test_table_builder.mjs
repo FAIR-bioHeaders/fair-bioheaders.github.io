@@ -7,7 +7,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { parse } from 'yaml';
 
@@ -1081,5 +1081,96 @@ test('checkDraft re-verifies the snapshot bytes after another profile warmed the
     await assert.rejects(() => engine.checkDraft(gff, gffYaml, gffEntry, null), /Unknown form snapshot/);
   } finally {
     globalThis.fetch = realFetch;
+  }
+});
+// #118 FHT: the three released aliases bind to the frozen snapshot through the
+// engine on all seven released examples; the shared raw-main citation is
+// recognised but movable, gets structural feedback only, and never exports.
+test('FHT engine binds the three released aliases across all seven examples', async () => {
+  await configureEngine({ wasm: readFileSync(require.resolve('@fair-bioheaders/core/fhcore.wasm')), coreVersion: '0.9.0' });
+  const entry = tb.RELEASES.FHT[0];
+  assert.equal(entry.release, 'v0.7.0');
+  assert.equal(entry.aliases.length, 3);
+  assert.equal(entry.engine.sha256, sha256(read('../assets/schema/fht-v0.7.0.json')));
+  assert.deepEqual(tb.RELEASES.FHT.map(e => e.aliases.length), [3]);
+  const files = readdirSync(new URL('./fixtures/fht-examples', import.meta.url), 'utf8')
+    .filter(f => f.endsWith('.fht.json')).sort();
+  assert.equal(files.length, 7);
+  for (const file of files) {
+    const base = json('./fixtures/fht-examples/' + file);
+    for (const schema of entry.aliases) {
+      const record = { ...base, schema, schemaVersion: '1.0' };
+      assert.deepEqual(tb.validateRecord(record, snapshots[entry.snapshot]), [], file + ' ' + schema);
+      const yaml = tb.toYaml(record, snapshots[entry.snapshot]);
+      assert.deepEqual(parse(yaml), record, file);
+      for (const result of [await validateMetadata(record), await validateMetadata(yaml, { format: 'yaml' })]) {
+        assert.equal(result.selection.type, 'FHT', file);
+        assert.equal(result.selection.release, 'v0.7.0', file);
+        assert.equal(result.selection.schemaFile, 'fht-1.0.json', file);
+        assert.equal(result.selection.schemaSha256, entry.engine.sha256, file);
+        assert.equal(result.outcome, 'valid', file);
+        assert.deepEqual(readingIssues(result, record, entry), [], file + ' ' + schema);
+      }
+    }
+  }
+});
+
+test('the FHT completeness arithmetic C1 rejects an off-by-one total in both implementations', async () => {
+  await configureEngine({ wasm: readFileSync(require.resolve('@fair-bioheaders/core/fhcore.wasm')), coreVersion: '0.9.0' });
+  const entry = tb.RELEASES.FHT[0];
+  const base = json('./fixtures/fht-examples/de-novo.fht.json');
+  const off = structuredClone(base);
+  off.completeness.total += 1; // 5992 against 5991, as measured for #118
+  const record = { ...off, schema: entry.aliases[0], schemaVersion: '1.0' };
+  const local = tb.validateRecord(record, snapshots[entry.snapshot]);
+  assert.ok(local.some(e => e.message.includes('total')), JSON.stringify(local));
+  const result = await validateMetadata(record);
+  assert.equal(result.outcome, 'invalid');
+  const issues = readingIssues(result, record, entry);
+  assert.ok(issues.length && issues.some(e => e.path[0] === 'completeness'));
+});
+
+test('the FHT raw-main citation is recognised, movable and export-blocked; released aliases are not', () => {
+  const movable = tb.selectRelease('https://raw.githubusercontent.com/FAIR-bioHeaders/FAIR-bioHeaders-Specification/main/fht.json');
+  assert.equal(movable, tb.FHT_MOVABLE);
+  assert.equal(movable.mutableCitation, true);
+  assert.equal(movable.snapshot, 'fht-v0.7.0.json'); // feedback source, named as such in the UI
+  assert.equal(tb.FHT_MOVABLE.aliases.every(a => !tb.RELEASES.FHT[0].aliases.includes(a)), true);
+  for (const alias of tb.RELEASES.FHT[0].aliases) {
+    const entry = tb.selectRelease(alias);
+    assert.equal(entry.mutableCitation, undefined, alias);
+    assert.equal(entry.release, 'v0.7.0');
+  }
+  // The moving citation is never offered as a choice for the released route.
+  assert.ok(tb.contractLabel(movable).includes('moving contract'));
+  // The owning-repository raw-main (the V7 draft lane) belongs to the candidate
+  // page, not the table builder: it matches no table-builder alias.
+  assert.equal(tb.selectRelease('https://raw.githubusercontent.com/FAIR-bioHeaders/FHT-Specification/main/fht.json'), null);
+});
+
+test('FHT engine refusals follow the shared identity gates', async () => {
+  await configureEngine({ wasm: readFileSync(require.resolve('@fair-bioheaders/core/fhcore.wasm')), coreVersion: '0.9.0' });
+  const entry = tb.RELEASES.FHT[0];
+  const base = { ...json('./fixtures/fht-examples/genome-guided.fht.json'), schema: entry.aliases[0], schemaVersion: '1.0' };
+  const valid = await validateMetadata(base);
+  assert.deepEqual(readingIssues(valid, base, entry), []);
+  for (const change of [{ release: 'v0.8.0' }, { type: 'FHGFF3' }, { draft: true },
+    { schemaFile: 'other.json' }, { schemaSha256: 'wrong' }]) {
+    assert.ok(readingIssues({ ...valid, selection: { ...valid.selection, ...change } }, base, entry).length,
+      JSON.stringify(change));
+  }
+  // Raw-main reads name the current release (V1, measured): under the v0.7.0
+  // entry that is a release-identity failure, never a silent adoption.
+  const movable = await validateMetadata({ ...base, schema: tb.FHT_MOVABLE.aliases[0] });
+  assert.equal(movable.selection.release, 'v0.8.0');
+  assert.ok(readingIssues(movable, { ...base, schema: tb.FHT_MOVABLE.aliases[0] }, entry).length);
+  assert.ok(readingIssues(movable, { ...base, schema: tb.FHT_MOVABLE.aliases[0] }, tb.FHT_MOVABLE).length);
+  // Precision: the draft-text guard and the engine warning both refuse export.
+  const raw = tb.toYaml(base, snapshots[entry.snapshot]);
+  const m = /(totalReads: )([0-9]+)/.exec(raw);
+  if (m) {
+    const big = raw.replace(m[0], m[1] + '9007199254740993');
+    const reading = await validateMetadata(big, { format: 'yaml' });
+    assert.ok(reading.warnings.some(w => w.includes('9007199254740993')) || reading.outcome === 'invalid');
   }
 });

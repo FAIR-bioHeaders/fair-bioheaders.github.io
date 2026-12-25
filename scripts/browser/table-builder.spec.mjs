@@ -569,3 +569,150 @@ for (const ref of ['#/$defs/DoesNotExist', '', null, false, 0]) {
   await expect(page.locator('#tb-yaml-source')).toHaveText('');
 });
 }
+
+async function currentFhr(page) {
+  await fillValid(page);
+  await page.fill('#tb-schema', 'https://w3id.org/fair-bioheaders/fhr/v0.6.0');
+}
+
+// Exercise the handler as well as the UI. A synthetic event can bypass disabled.
+async function refused(page) {
+  for (const kind of ['html', 'yaml']) {
+    const button = page.locator('#tb-download-' + kind);
+    await expect(button).toBeDisabled();
+    const clicks = await button.evaluate(el => {
+      let count = 0;
+      const intercept = e => { if (e.target.download) { count++; e.preventDefault(); } };
+      document.addEventListener('click', intercept, true);
+      el.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+      document.removeEventListener('click', intercept, true);
+      return count;
+    });
+    expect(clicks).toBe(0);
+  }
+}
+
+test('FHR engine is lazy, local, reusable and keyboard accessible', async ({ page, browserName }) => {
+  const requests = [];
+  page.on('request', r => requests.push([r.method(), r.url()]));
+  await currentFhr(page);
+  const marker = 'PrivateDraft114';
+  await page.fill('#tb-genome', marker + ' <script>alert(1)</script>');
+  expect(requests.filter(([, url]) => /\/metadata\/|table-engine/.test(url))).toEqual([]);
+  const start = await page.evaluate(() => performance.now());
+  await page.press('#tb-generate', 'Enter');
+  await expect(page.locator('#tb-status')).toContainText('local engine checked metadata only');
+  await expect(page.locator('#tb-status')).toContainText('checksum is not verified');
+  const metrics = await page.evaluate(start => {
+    const resources = performance.getEntriesByType('resource').filter(r => /\/metadata\/|table-engine/.test(r.name));
+    return {
+      resources: resources.length,
+      transferred: resources.reduce((n, r) => n + r.transferSize, 0),
+      decoded: resources.reduce((n, r) => n + r.decodedBodySize, 0),
+      elapsedMs: Math.round(performance.now() - start)
+    };
+  }, start);
+  console.log('FHR cold load', browserName, JSON.stringify(metrics));
+  await expect(page.locator('#tb-html-source')).not.toContainText('<script>alert(1)</script>');
+  for (const kind of ['yaml', 'html']) {
+    const [file] = await Promise.all([page.waitForEvent('download'), page.press('#tb-download-' + kind, 'Enter')]);
+    expect((await import('node:fs')).readFileSync(await file.path(), 'utf8'))
+      .toBe(await page.textContent('#tb-' + kind + '-source'));
+  }
+  await page.fill('#tb-genome', marker + ' next');
+  await refused(page);
+  await page.press('#tb-generate', 'Enter');
+  await expect(page.locator('#tb-download-yaml')).toBeEnabled();
+  expect(requests.filter(([, url]) => url.endsWith('/fhcore.wasm'))).toHaveLength(1);
+  expect(requests.filter(([method, url]) => method !== 'GET' ||
+    !url.startsWith('http://127.0.0.1:4000/') || url.includes(marker))).toEqual([]);
+  expect(await page.evaluate(() => JSON.stringify([localStorage, sessionStorage, document.cookie]))).not.toContain(marker);
+  await page.reload();
+  await expect(page.locator('#tb-genome')).toHaveValue('');
+});
+
+test('FHR rejects rounded counts and preserves the unsafe draft with a focusable error', async ({ page }) => {
+  await currentFhr(page);
+  const count = page.locator('#tb-vitalStats-totalBasePairs');
+  await count.fill('9007199254740993');
+  await page.press('#tb-generate', 'Enter');
+  await refused(page);
+  await expect(count).toHaveAttribute('aria-invalid', 'true');
+  await expect(page.locator('#tb-yaml-source')).toContainText('9007199254740993');
+  await page.press('#tb-errors a[href="#tb-vitalStats-totalBasePairs"]', 'Enter');
+  await expect(count).toBeFocused();
+  await count.fill('9007199254740991');
+  await page.click('#tb-generate');
+  await expect(page.locator('#tb-download-yaml')).toBeEnabled();
+});
+
+for (const fault of ['missing', 'wrong']) {
+  test('FHR refuses ' + fault + ' Wasm and can retry with the right bytes', async ({ page }) => {
+    await page.route('**/fhcore.wasm', route => route.fulfill(fault === 'wrong'
+      ? { status: 200, body: Buffer.from('0061736d01000000', 'hex') }
+      : { status: 404 }), { times: 1 });
+    await currentFhr(page);
+    await page.click('#tb-generate');
+    await expect(page.locator('#tb-status')).toContainText('validation is unavailable');
+    await expect(page.locator('#tb-yaml-source')).toContainText('Synthetic human');
+    await refused(page);
+    await page.click('#tb-generate');
+    await expect(page.locator('#tb-download-html')).toBeEnabled();
+  });
+}
+
+test('FHR refuses an altered but parseable form snapshot', async ({ page }) => {
+  await page.route('**/assets/schema/fhr-v0.6.0.json', async route => {
+    const response = await route.fetch();
+    await route.fulfill({ response, body: (await response.text()) + ' ' });
+  });
+  await currentFhr(page);
+  await page.click('#tb-generate');
+  await expect(page.locator('#tb-status')).toContainText('validation is unavailable');
+  await refused(page);
+});
+
+// Delay the first real positive reading at the public boundary. A second
+// request returns a controlled refusal first. No production hooks or timers.
+for (const action of ['edit', 'profile', 'overlap']) {
+  test('late FHR success after ' + action + ' cannot revive downloads', async ({ page }) => {
+    await page.route('**/8c435ad3/browser.js', async route => {
+      const response = await route.fetch();
+      const source = (await response.text()).replace("export { validateMetadata } from './metadata.js';", `
+        let calls = 0;
+        export { delayed as validateMetadata };
+        async function delayed(...args) {
+          const reading = await validateMetadata(...args);
+          if (++calls === 1) {
+            if (!reading.valid) throw new Error('Expected a valid control');
+            await new Promise(resolve => { window.releaseFirst = resolve; });
+          } else if (args[0]?.genome === 'second') {
+            return { ...reading, outcome: 'invalid', valid: false, diagnostics: [
+              { severity: 'error', jsonPointer: '/genome', message: 'Controlled engine refusal' }
+            ] };
+          }
+          if (args[1]?.format === 'yaml') window.firstDone = true;
+          return reading;
+        }`);
+      await route.fulfill({ response, body: source });
+    });
+    await currentFhr(page);
+    await page.click('#tb-generate');
+    await page.waitForFunction(() => !!window.releaseFirst);
+    await expect(page.locator('#tb-status')).toHaveAttribute('data-kind', 'pending');
+    await refused(page);
+    if (action === 'profile') await page.selectOption('#tb-profile', 'FHP');
+    else await page.fill('#tb-genome', 'second');
+    if (action === 'overlap') {
+      await page.click('#tb-generate');
+      await expect(page.locator('#tb-genome')).toHaveAccessibleDescription(/Controlled engine refusal/);
+      await page.press('#tb-errors a[href="#tb-genome"]', 'Enter');
+      await expect(page.locator('#tb-genome')).toBeFocused();
+    }
+    const before = await page.textContent('#tb-status');
+    await page.evaluate(() => window.releaseFirst());
+    await page.waitForFunction(() => window.firstDone);
+    await expect(page.locator('#tb-status')).toHaveText(before);
+    await refused(page);
+  });
+}

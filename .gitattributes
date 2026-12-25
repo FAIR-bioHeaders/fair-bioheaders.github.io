@@ -1,0 +1,5 @@
+# Preserve upstream bytes on every platform, including the verbatim notices.
+assets/metadata/8c435ad3/* -text linguist-vendored
+assets/metadata/8c435ad3/THIRD-PARTY-LICENSES* -diff
+# The upstream USDA notice has trailing spaces. Keep its exact bytes.
+assets/metadata/8c435ad3/core-LICENSE.txt whitespace=-blank-at-eol

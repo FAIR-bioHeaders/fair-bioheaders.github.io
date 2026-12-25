@@ -847,3 +847,61 @@ test('falsy or non-string reference declarations are rejected rather than treate
     }
   }
 });
+
+// #114. Use the same released synthetic example and mutations as the dc535a3d
+// characterization. These exercise the actual browser entry, with no Node loader.
+import { configureEngine, validateMetadata } from 'fair-bioheaders/browser';
+import { readingIssues } from '../assets/js/table-engine.mjs';
+
+const fhrExample = () => json('./fixtures/family-v0.6.0/example.fhr.json');
+
+test('browser engine agrees with export guards on the selected FHR contract', async () => {
+  const wasm = readFileSync(require.resolve('@fair-bioheaders/core/fhcore.wasm'));
+  const engine = await configureEngine({ wasm, coreVersion: '0.9.0' });
+  assert.equal(engine.bundleId, 'fhb-e4069b5663d5922e');
+  const base = fhrExample();
+  for (const schema of tb.selectRelease(base.schema).aliases) {
+    const record = { ...base, schema, 'x-site-builder': 'baseline probe' };
+    const reading = await validateMetadata(record);
+    assert.deepEqual(tb.validateRecord(record, fhrCurrent), []);
+    assert.equal(reading.selection.schemaSha256, sha256(read('../assets/schema/fhr-v0.6.0.json')));
+    assert.deepEqual(readingIssues(reading, record), []);
+  }
+  for (const [path, change] of [
+    ['checksum', { checksum: 'A'.repeat(42) + 'B=' }],
+    ['checksum', { checksum: 'A'.repeat(43) }],
+    ['taxon.uri', { taxon: { ...base.taxon, uri: 'https://example.org/a b' } }],
+    ['dateCreated', { dateCreated: '2026-02-29' }],
+    ['vitalStats.gcContent', { vitalStats: { gcContent: '1e-400' } }],
+    ['x-site-builder', { schemaVersion: '2.0', 'x-site-builder': 'baseline probe' }]
+  ]) {
+    const record = { ...base, ...change };
+    assert.ok(tb.validateRecord(record, fhrCurrent).some(e => e.path.join('.') === path), path);
+    const reading = await validateMetadata(record);
+    assert.equal(reading.outcome, 'invalid', path);
+    assert.ok(readingIssues(reading, record).length, path);
+  }
+  const valid = await validateMetadata(base);
+  for (const bad of [
+    null, { ...valid, valid: false, outcome: 'invalid', diagnostics: [] },
+    { ...valid, outcome: 'unsupported' }, { ...valid, layers: [] },
+    { ...valid, engine: { ...engine, bundleId: 'wrong' } },
+    { ...valid, engine: { ...engine, wasmInterface: '0.1' } },
+    { ...valid, selection: { ...valid.selection, schemaSha256: 'wrong' } },
+    { ...valid, selection: { ...valid.selection, draft: true } },
+    await validateMetadata('{'), await validateMetadata({ ...base, schema: base.schema.replace('v0.6.0', 'v99.0.0') })
+  ]) assert.ok(readingIssues(bad, base).length);
+
+  // An engine-supported release outside the builder's explicit list stays unavailable.
+  const other = { ...base, schema: base.schema.replace('v0.6.0', 'v0.5.0') };
+  assert.equal(tb.selectRelease(other.schema), null);
+  const older = await validateMetadata(other);
+  assert.equal(older.valid, true);
+  assert.ok(readingIssues(older, other).length);
+  const raw = JSON.stringify(base).replace('"totalBasePairs":16', '"totalBasePairs":9007199254740993');
+  const large = await validateMetadata(raw);
+  assert.equal(large.valid, true);
+  assert.ok(large.warnings.some(w => w.includes('9007199254740993')));
+  assert.deepEqual(readingIssues(large, base)[0].path, ['vitalStats', 'totalBasePairs']);
+  assert.ok(tb.validateRecord(JSON.parse(raw), fhrCurrent).some(e => e.kind === 'unsupported-value'));
+});

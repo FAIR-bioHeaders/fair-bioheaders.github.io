@@ -23,6 +23,7 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
       - run: npm ci --ignore-scripts
+      - run: npm run build:engine -- --check
       - run: npm run build:js
       - name: Verify committed bundle is reproducible
         run: git diff --exit-code -- assets/js/main.min.js

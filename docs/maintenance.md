@@ -395,6 +395,68 @@ structural tripwire over this repository's bytes and bindings — it is not a
 toolkit round trip, and the dated 0.11.0/0.12.0 local procedure above stays
 the authority for released-runtime acceptance.
 
+### Local FHR engine (website #114)
+
+Only a locally exportable FHR v0.6.0 draft (schemaVersion 2.1) triggers the
+first engine download. On HTTPS or loopback, the table builder dynamically
+loads `assets/js/table-engine.mjs`. Its import map resolves the public
+`fair-bioheaders/browser` entry and core glue under `assets/metadata/8c435ad3/`.
+The twelve committed upstream files include both licences and all core notices.
+Only the six JavaScript modules and Wasm are needed at runtime. The Node loader
+is never selected. The page fetches fixed local assets, never a cited schema
+or a URL derived from form data. No CDN, server validation or persistent draft
+store is involved.
+
+| Input | Qualification pin |
+| --- | --- |
+| [Wrapper #42](https://github.com/FAIR-bioHeaders/FAIR-bioHeaders-Tools-JavaScript/pull/42) | reviewed source archive `8c435ad3d2eb04861faf7150b544bb5e996310b9`, not an npm release |
+| npm core and engine | `@fair-bioheaders/core@0.9.0`, source `0775c13938aec9081d613eb976de7e9775bf2f3c`, ABI 0.7, Wasm interface 0.10 |
+| `fhcore.wasm` | 5,147,444 bytes, SHA-256 `058ed7eba15572e6ec3d1d48b023e5eb387b7a5e8c3ad0a426c28e4140ea79b8` |
+| Bundle | `fhb-e4069b5663d5922e`, Specification `72cb46b98160ecc7a7f20ef579a6879d5030c40b` |
+| FHR snapshot and selected `fhr-2.1.json` | SHA-256 `694ab5afaf8c3743eacf9e2aacb5551f7cbe37073b6f4afc3ae4a65b47f9d4df` |
+
+The site checks the snapshot and Wasm digests before configuration. The wrapper
+checks the engine identity. The page checks the bundle and per-reading selection.
+It requires positive results from `validateMetadata` on the exact record and its
+YAML. HTML still omits extension fields from microdata. Local form errors
+short-circuit before loading. Download permission belongs only to the current
+preview. Edits invalidate it, and later generations or type changes replace it.
+
+Comparison with the [dc535a3d baseline](https://github.com/FAIR-bioHeaders/fair-bioheaders.github.io/issues/114#issuecomment-8040697550)
+uses the same released example and mutations in `scripts/test_table_builder.mjs`.
+
+| Control | Observed behaviour and export rule |
+| --- | --- |
+| Released example, all three citations, text extension | Both accept, with the pinned schema digest. |
+| Non-canonical final base64 bits, missing padding, 2.0 extension, invalid URI/date, underflow kept as text | Both refuse. The R4 control matters even when the schema pattern matches. |
+| Citation v0.5.0 | The engine recognises it. The site does not offer it and refuses before loading. Unknown v99 is unsupported by the engine too. |
+| Malformed JSON | The wrapper rejects it. The form produces structured values only. |
+| 9007199254740993 | The original form rounded it. The engine accepts exact JSON with a precision warning. The new form preserves the input as draft text and refuses download. This is a browser limit, not a schema maximum. |
+| Stale result, unavailable module, wrong bytes, unknown selection, refusal without detailed diagnostics | No grant. Repeat Validate / Generate after correcting the input or restoring the local assets. |
+
+**Build and verify.** Use Node 24 and `npm ci --ignore-scripts`. The lock binds
+both downloads by SHA-512. Run `npm run build:engine` to regenerate the local
+copies and `npm run build:engine -- --check` to check every file and the inventory.
+Pages serves these committed assets directly. Run the unit and round-trip tests,
+then the production Jekyll build and browser checks from this guide.
+`npx playwright test scripts/browser/table-builder.spec.mjs` logs cold-load
+resource counts and transferred/decoded bytes against the local preview server.
+Resource Timing can report zero for unavailable fields. Compare transfer sizes
+on the same server with caching disabled. Repeated generation should fetch Wasm once.
+
+**Upgrade.** Review the immutable wrapper revision and compatible npm core together.
+Update the lock, generator revision, versioned asset directory, import map,
+attributes, host pins and test expectations in one change. Verify the browser
+graph and licences, regenerate, compare the same cases and remeasure the
+actual built page on all three engines. Explicitly review selection drift.
+Before landing, confirm #42 has landed with equivalent bytes or requalify the
+replacement. For rollback, revert the integration as one reviewed change
+(including the lock and assets) to restore the previous local builder.
+Never auto-fallback on a failed validation. Pages publication requires separate
+authorisation. After publication check the live asset paths, content types,
+hashes, first and repeat generation, edit invalidation and both downloads
+with synthetic data before closing #114.
+
 ### Builder draft paths and schema loading
 
 Validation uses the compact exported record, omitting blank rows. Error summaries,

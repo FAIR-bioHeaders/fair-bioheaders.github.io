@@ -630,6 +630,8 @@
         if (parent && typeof parent === 'object') canonical(parent.checksum, ['derivedFrom', index, 'checksum']);
       });
     }
+    var release = record && selectRelease(record.schema);
+    if (release && release.snapshot === 'fhr-v0.6.0.json') errors = errors.concat(capabilityIssues(record));
     if (record && recordType(record) === 'FHT') errors = errors.concat(capabilityIssues(record), completenessIssues(record));
     return errors;
   }
@@ -954,7 +956,8 @@
   // ------------------------------------------------------------- browser wiring
 
   var state = {};
-  var outputs = null;      // {html, yaml, record}
+  var outputs = null;      // Each generation owns a distinct preview and download permission.
+  var fhrSnapshotBytes;
   var stale = false;
   var objectUrls = [];
   // Pinned contract bytes, keyed by snapshot file name and loaded once from the
@@ -1201,7 +1204,13 @@
         return object[sub.name] === undefined ? '' : object[sub.name];
       }, function (value) {
         if (value === '') delete object[sub.name];
-        else object[sub.name] = sub.kind === 'number' || sub.kind === 'integer' ? Number(value) : value;
+        else if (sub.kind === 'number' || sub.kind === 'integer') {
+          var number = Number(value);
+          var underflow = number === 0 && /[1-9]/.test(value.split(/[eE]/)[0]);
+          // Retain unsafe input as draft text. Never validate or export a rounded count.
+          var unsafe = !Number.isFinite(number) || (Number.isInteger(number) && !Number.isSafeInteger(number));
+          object[sub.name] = contractFile() === 'fhr-v0.6.0.json' && (underflow || unsafe) ? value : number;
+        } else object[sub.name] = value;
       }));
     });
     return wrap;
@@ -1265,13 +1274,13 @@
     builder();
   }
 
-  var controlRegistry = {};
+  var controlRegistry = Object.create(null);
   function registerControl(path, input, errorId) {
     controlRegistry[path] = { input: input, error: errorId };
   }
 
   function renderForm(container) {
-    controlRegistry = {};
+    controlRegistry = Object.create(null);
     if (activeType !== 'FHR') { renderFamilyForm(container); return; }
     var form = el('form', { class: 'tb-form', novalidate: 'novalidate' });
     GROUPS.forEach(function (group) {
@@ -1530,12 +1539,7 @@
     return record;
   }
 
-  function renderOutputs() {
-    var record = buildRecord();
-    var entry = recordType(record) === activeType ? selectRelease(record.schema) : null;
-    var selected = entry ? snapshots[entry.snapshot] || null : null;
-    var errors = selected ? validateRecord(record, selected).concat(extensionIssues) : [{ path: ['schema'],
-      message: 'Unsupported schema target. Select a supported released schema for this header type. Unknown releases never fall back.' }];
+  function showIssues(errors) {
     renderErrorSummary(errors.map(function (error) {
       var draft = error.draft || draftErrorPath(error.path);
       // Ordinary errors are named by their draft position, which is the row the
@@ -1544,20 +1548,49 @@
       var label = draft[0] === 'extension' ? error.path : error.label || draft;
       return { label: label.join('.'), path: draft, message: error.message };
     }));
+  }
+
+  async function renderOutputs() {
+    // Revoke the previous grant before reading or rendering a new draft.
+    outputs = null;
+    toggleDownloads(false);
+    var record = buildRecord();
+    var entry = recordType(record) === activeType ? selectRelease(record.schema) : null;
+    var selected = entry ? snapshots[entry.snapshot] || null : null;
+    var errors = selected ? validateRecord(record, selected).concat(extensionIssues) : [{ path: ['schema'],
+      message: 'Unsupported schema target. Select a supported released schema for this header type. Unknown releases never fall back.' }];
+    showIssues(errors);
     renderTable(record);
-    outputs = { record: record, html: standaloneHtml(record, selected), yaml: toYaml(record, selected) };
+    outputs = { ready: false, html: standaloneHtml(record, selected), yaml: toYaml(record, selected) };
     document.getElementById('tb-html-source').textContent = outputs.html;
     document.getElementById('tb-yaml-source').textContent = outputs.yaml;
     stale = false;
-    var ready = errors.length === 0;
-    toggleDownloads(ready);
-    if (ready) {
-      setStatus('Structural validation passed against ' + contractLabel(entry) +
-        '. The checksum is not verified against any file.', 'ok');
-    } else {
+    var preview = outputs;
+    var shared = entry && entry.snapshot === 'fhr-v0.6.0.json';
+    if (shared && !errors.length) {
+      setStatus('Checking FHR metadata locally. Downloads are disabled while validation runs.', 'pending');
+      try {
+        var engine = await import('./table-engine.mjs');
+        if (outputs !== preview || stale) return;
+        errors = await engine.checkDraft(record, preview.yaml, fhrSnapshotBytes);
+      } catch (error) {
+        if (outputs !== preview || stale) return;
+        setStatus('Local metadata validation is unavailable. The draft is still visible. Downloads are disabled. Check your connection and retry or reload the page.', 'error');
+        return;
+      }
+      if (outputs !== preview || stale) return;
+      showIssues(errors);
+    }
+    if (errors.length) {
       setStatus('Incomplete or invalid: ' + errors.length + ' issue' + (errors.length === 1 ? '' : 's') +
         '. A draft preview is shown; downloads are disabled until it validates.', 'error');
+      return;
     }
+    preview.ready = true;
+    toggleDownloads(true);
+    setStatus('Structural validation passed against ' + contractLabel(entry) +
+      (shared ? '. The local engine checked metadata only' : '') +
+      '. The checksum is not verified against any file.', 'ok');
   }
 
   function contractLabel(entry) {
@@ -1592,7 +1625,7 @@
     var parts = path.slice();
     while (parts.length) {
       var key = parts.join('.');
-      if (controlRegistry[key]) return controlRegistry[key].input;
+      if (ownProperty(controlRegistry, key)) return controlRegistry[key].input;
       var group = document.getElementById(fieldId(key));
       if (group) return group;
       parts.pop();
@@ -1617,8 +1650,8 @@
 
   function markFieldError(path, message) {
     var key = path.join('.');
+    if (!ownProperty(controlRegistry, key)) return;
     var entry = controlRegistry[key];
-    if (!entry) return;
     entry.input.setAttribute('aria-invalid', 'true');
     if (entry.error) {
       var node = document.getElementById(entry.error);
@@ -1667,7 +1700,7 @@
   }
 
   function download(kind) {
-    if (!outputs || stale) return;
+    if (!outputs || !outputs.ready || stale) return;
     var isHtml = kind === 'html';
     var text = isHtml ? outputs.html : outputs.yaml;
     var filename = activeType.toLowerCase() + '-metadata.' + (isHtml ? 'html' : 'yaml');
@@ -1702,14 +1735,20 @@
     // citing a URL in the form never causes a network request.
     var development = container.getAttribute('data-schema') || null;
     var entries = allReleases();
-    function load(url) {
+    function load(url, entry) {
       return fetch(url).then(function (response) {
         if (!response.ok) throw new Error('schema request failed');
+        if (entry.snapshot === 'fhr-v0.6.0.json') {
+          return response.arrayBuffer().then(function (bytes) {
+            fhrSnapshotBytes = bytes;
+            return JSON.parse(new TextDecoder().decode(bytes));
+          });
+        }
         return response.json();
       });
     }
     Promise.all(entries.map(function (entry) {
-      return load(pathFor(entry, directory, development));
+      return load(pathFor(entry, directory, development), entry);
     })).then(function (loaded) {
         loaded.forEach(function (schema) { checkSchemaReferences(schema, schema); });
         entries.forEach(function (entry, index) { snapshots[entry.snapshot] = loaded[index]; });
@@ -1723,7 +1762,7 @@
       .catch(function () {
         setStatus('The released schemas could not be loaded, so validation is unavailable. Reload the page and try again.', 'error');
       });
-    window.addEventListener('pagehide', cleanup);
+    window.addEventListener('pagehide', function () { markStale(); cleanup(); });
   }
 
   if (document.readyState === 'loading') {

@@ -26,7 +26,7 @@ when you reload. [Jump to the form](#build-a-record), or read
 - **Schema validity** — required fields, scalar types, patterns, and unknown
   properties, following the selected supported schema contract. It does not tighten the schema or
   add new required fields.
-- **FHR v0.6.0 (schema 2.1)** — the first time a draft passes the form
+- **FHR v0.6.0 and FHP v0.6.0 or v0.4.0** — the first time a draft passes the form
   checks, your browser loads a local WebAssembly engine (about 5 MB) to check
   the metadata before either download. Keep this page open while it loads.
   For integers above 9,007,199,254,740,991 use an exact-number runtime.

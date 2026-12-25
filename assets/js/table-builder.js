@@ -30,6 +30,7 @@
   var RELEASES = {
     FHR: [
       { type: 'FHR', release: 'v0.6.0', declares: '2.1', snapshot: 'fhr-v0.6.0.json',
+        engine: { file: 'fhr-2.1.json', sha256: '694ab5afaf8c3743eacf9e2aacb5551f7cbe37073b6f4afc3ae4a65b47f9d4df' },
         aliases: [
           'https://w3id.org/fair-bioheaders/fhr/v0.6.0',
           'https://w3id.org/fair-bioheaders/fhr/v0.6.0/',
@@ -52,12 +53,14 @@
     ],
     FHP: [
       { type: 'FHP', release: 'v0.6.0', declares: '1.2', snapshot: 'fhp-v0.6.0.json',
+        engine: { file: 'fhp-1.2.json', sha256: '92a0b3cbcfe69939ebfaac69f0c5958ce426c005873efe8d3e3eb0fc0dab6de5' },
         aliases: [
           'https://w3id.org/fair-bioheaders/fhp/v0.6.0',
           'https://w3id.org/fair-bioheaders/fhp/v0.6.0/',
           SHARED_RAW + 'v0.6.0/fhp.json'
         ] },
       { type: 'FHP', release: 'v0.4.0', declares: '1.0', snapshot: 'fhp-v0.4.0.json',
+        engine: { file: 'fhp-1.0.json', sha256: 'e3f8f45260b833f931644e87ff7530cb9b4151e67094023dd96edde9a1d90366' },
         aliases: [
           'https://w3id.org/fair-bioheaders/fhp/v0.4.0',
           'https://w3id.org/fair-bioheaders/fhp/v0.4.0/',
@@ -631,7 +634,7 @@
       });
     }
     var release = record && selectRelease(record.schema);
-    if (release && release.snapshot === 'fhr-v0.6.0.json') errors = errors.concat(capabilityIssues(record));
+    if (release && release.engine) errors = errors.concat(capabilityIssues(record));
     if (record && recordType(record) === 'FHT') errors = errors.concat(capabilityIssues(record), completenessIssues(record));
     return errors;
   }
@@ -957,7 +960,7 @@
 
   var state = {};
   var outputs = null;      // Each generation owns a distinct preview and download permission.
-  var fhrSnapshotBytes;
+  var snapshotBytes = {};
   var stale = false;
   var objectUrls = [];
   // Pinned contract bytes, keyed by snapshot file name and loaded once from the
@@ -1346,6 +1349,18 @@
   }
 
 
+  // Number() can round a fractional count to a safe integer. Check the
+  // original decimal places (including exponent notation) before discarding text.
+  function exactCount(text, number) {
+    if (!Number.isSafeInteger(number)) return false;
+    var parts = String(text).split(/[eE]/);
+    var fraction = parts[0].split('.')[1] || '';
+    var places = fraction.length - Number(parts[1] || 0);
+    if (places <= 0) return true;
+    var digits = parts[0].replace(/[-.]/g, '');
+    return !/[1-9]/.test(digits.slice(-places));
+  }
+
   // The released family contracts define these groups; field types, vocabulary,
   // descriptions and requiredness are read from the fixed local schema.
   function renderFamilyForm(container) {
@@ -1412,6 +1427,10 @@
       }
       return scalarField(definition, function () { return parent[key] === undefined ? '' : parent[key]; }, function (value) {
         var number = Number(value);
+        if (activeType === 'FHP' && node.type === 'integer' && value !== '' && !exactCount(value, number)) {
+          parent[key] = value;
+          return;
+        }
         var mantissa = String(value).split(/[eE]/)[0];
         var underflow = number === 0 && /[1-9]/.test(mantissa);
         // Preserve unrepresentable input as text so validation refuses it rather
@@ -1566,13 +1585,13 @@
     document.getElementById('tb-yaml-source').textContent = outputs.yaml;
     stale = false;
     var preview = outputs;
-    var shared = entry && entry.snapshot === 'fhr-v0.6.0.json';
+    var shared = entry && entry.engine;
     if (shared && !errors.length) {
-      setStatus('Checking FHR metadata locally. Downloads are disabled while validation runs.', 'pending');
+      setStatus('Checking ' + entry.type + ' metadata locally. Downloads are disabled while validation runs.', 'pending');
       try {
         var engine = await import('./table-engine.mjs');
         if (outputs !== preview || stale) return;
-        errors = await engine.checkDraft(record, preview.yaml, fhrSnapshotBytes);
+        errors = await engine.checkDraft(record, preview.yaml, entry, snapshotBytes[entry.snapshot]);
       } catch (error) {
         if (outputs !== preview || stale) return;
         setStatus('Local metadata validation is unavailable. The draft is still visible. Downloads are disabled. Check your connection and retry or reload the page.', 'error');
@@ -1738,9 +1757,9 @@
     function load(url, entry) {
       return fetch(url).then(function (response) {
         if (!response.ok) throw new Error('schema request failed');
-        if (entry.snapshot === 'fhr-v0.6.0.json') {
+        if (entry.engine) {
           return response.arrayBuffer().then(function (bytes) {
-            fhrSnapshotBytes = bytes;
+            snapshotBytes[entry.snapshot] = bytes;
             return JSON.parse(new TextDecoder().decode(bytes));
           });
         }

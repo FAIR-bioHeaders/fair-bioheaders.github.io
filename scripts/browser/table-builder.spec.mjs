@@ -716,3 +716,115 @@ for (const action of ['edit', 'profile', 'overlap']) {
     await refused(page);
   });
 }
+
+async function selectProtein(page) {
+  await page.selectOption('#tb-profile', 'FHP');
+  await page.fill('#tb-proteome', 'PrivateDraft116');
+  await page.selectOption('#tb-sourceType', 'predicted');
+  await page.fill('#tb-version', '1');
+  await page.fill('#tb-taxon-name', 'Homo sapiens');
+  await page.fill('#tb-taxon-uri', 'https://identifiers.org/taxonomy:9606');
+  await page.fill('#tb-dateCreated', '2026-01-01');
+  await page.fill('#tb-checksum', 'A'.repeat(43) + '=');
+  await page.click('#tb-add-metadataAuthor');
+  await page.fill('#tb-metadataAuthor-0-name', 'Example');
+}
+
+test('FHP checks exact counts, loads once and keeps both releases local', async ({ page, browserName }) => {
+  const requests = [];
+  page.on('request', req => requests.push([req.method(), req.url()]));
+  await page.goto('/table-builder/');
+  await page.waitForSelector('#tb-schema');
+  await selectProtein(page);
+  const count = page.locator('#tb-sequenceStats-sequenceCount');
+  for (const value of ['9007199254740993', '1.0000000000000001']) {
+    await count.fill(value);
+    await page.press('#tb-generate', 'Enter');
+    await refused(page);
+    await expect(page.locator('#tb-yaml-source')).toContainText(value);
+    await page.press('#tb-errors a[href="#tb-sequenceStats-sequenceCount"]', 'Enter');
+    await expect(count).toBeFocused();
+  }
+  expect(requests.filter(([, url]) => url.endsWith('/fhcore.wasm'))).toHaveLength(0);
+  await count.fill('9007199254740991');
+  for (const release of ['v0.6.0', 'v0.4.0']) {
+    await page.fill('#tb-schema', 'https://w3id.org/fair-bioheaders/fhp/' + release);
+    await page.press('#tb-generate', 'Enter');
+    await expect(page.locator('#tb-status')).toContainText('FHP ' + release);
+    await expect(page.locator('#tb-status')).toContainText('local engine checked metadata only');
+    await expect(page.locator('#tb-download-yaml')).toBeEnabled();
+    await expect(page.locator('#tb-yaml-source')).toContainText('9007199254740991');
+  }
+  const bytes = await page.evaluate(() => performance.getEntriesByType('resource')
+    .filter(r => /\/metadata\/|table-engine/.test(r.name)).reduce((n, r) => n + r.transferSize, 0));
+  console.log('FHP engine transferred bytes', browserName, bytes);
+  expect(requests.filter(([, url]) => url.endsWith('/fhcore.wasm'))).toHaveLength(1);
+  expect(requests.filter(([method, url]) => method !== 'GET' ||
+    !url.startsWith('http://127.0.0.1:4000/') || url.includes('PrivateDraft116'))).toEqual([]);
+  expect(await page.evaluate(() => JSON.stringify([localStorage, sessionStorage, document.cookie]))).not.toContain('PrivateDraft116');
+});
+
+for (const altered of ['fhp', 'fhr']) {
+  test('a warm engine refuses a modified ' + altered + ' snapshot after switching profiles', async ({ page }) => {
+    await page.route('**/assets/schema/' + altered + '-v0.6.0.json', async route => {
+      const response = await route.fetch();
+      await route.fulfill({ response, body: (await response.text()) + ' ' });
+    });
+    await currentFhr(page);
+    if (altered === 'fhr') await selectProtein(page);
+    await page.click('#tb-generate');
+    await expect(page.locator('#tb-status')).toContainText('local engine checked metadata only');
+    if (altered === 'fhp') await selectProtein(page);
+    else await page.selectOption('#tb-profile', 'FHR');
+    await page.click('#tb-generate');
+    await expect(page.locator('#tb-status')).toContainText('validation is unavailable');
+    await refused(page);
+  });
+}
+
+test('late FHP success cannot override a different release’s refused YAML', async ({ page }) => {
+  await page.route('**/8c435ad3/browser.js', async route => {
+    const response = await route.fetch();
+    const source = (await response.text()).replace("export { validateMetadata } from './metadata.js';", `
+      export { controlled as validateMetadata };
+      async function controlled(...args) {
+        const reading = await validateMetadata(...args);
+        if (args[1]?.format !== 'yaml' || !reading.valid) return reading;
+        if (reading.selection.release === 'v0.6.0') {
+          await new Promise(resolve => { window.finishProtein = resolve; });
+          window.proteinDone = true;
+          return reading;
+        }
+        return { ...reading, selection: { ...reading.selection, release: 'v0.6.0' } };
+      }`);
+    await route.fulfill({ response, body: source });
+  });
+  await page.goto('/table-builder/');
+  await page.waitForSelector('#tb-schema');
+  await selectProtein(page);
+  await page.click('#tb-generate');
+  await page.waitForFunction(() => !!window.finishProtein);
+  await refused(page);
+  await page.fill('#tb-schema', 'https://w3id.org/fair-bioheaders/fhp/v0.4.0');
+  await page.click('#tb-generate');
+  await expect(page.locator('#tb-errors')).toContainText('could not confirm the selected contract');
+  await page.evaluate(() => window.finishProtein());
+  await page.waitForFunction(() => window.proteinDone);
+  await expect(page.locator('#tb-status')).toHaveAttribute('data-kind', 'error');
+  await refused(page);
+});
+
+test('FHP keeps the draft after a missing Wasm response and retries locally', async ({ page }) => {
+  await page.route('**/fhcore.wasm', route => route.fulfill({ status: 404 }), { times: 1 });
+  await page.goto('/table-builder/');
+  await page.waitForSelector('#tb-schema');
+  await selectProtein(page);
+  await page.click('#tb-generate');
+  await expect(page.locator('#tb-status')).toContainText('validation is unavailable');
+  await expect(page.locator('#tb-yaml-source')).toContainText('PrivateDraft116');
+  await refused(page);
+  await page.click('#tb-generate');
+  await expect(page.locator('#tb-download-html')).toBeEnabled();
+  await page.fill('#tb-proteome', 'Another draft');
+  await refused(page);
+});

@@ -10,11 +10,11 @@
 // itself.
 //
 // This is not the Python toolkit round trip. The JS browser entry checks
-// reconstructed FHR v0.6.0 metadata and regenerated YAML here.
+// reconstructed FHR v0.6.0 and FHP metadata and regenerated YAML here.
 // The dated converter round trips stay the local procedure recorded in
 // docs/maintenance.md. What is automated here is strictly this repository's
 // own producer/validator boundary: export -> stdlib re-read -> this repo's
-// snapshot validator and, for the selected FHR target, the browser engine.
+// snapshot validator and, for engine-enabled targets, the browser engine.
 //
 // Modes:
 //   node scripts/builder_roundtrip.mjs --export
@@ -69,14 +69,17 @@ if (process.argv[2] === '--validate') {
   for await (const chunk of process.stdin) chunks.push(chunk);
   const record = JSON.parse(Buffer.concat(chunks).toString('utf8'));
   const errors = tb.validateRecord(record, snapshot);
-  if (snapshot === snapshots['fhr-v0.6.0.json']) {
+  const entry = tb.selectRelease(record.schema);
+  if (!entry || snapshot !== snapshots[entry.snapshot]) {
+    errors.push({ path: ['schema'], message: 'Citation does not select the requested snapshot' });
+  } else if (entry.engine) {
     const { configureEngine, validateMetadata } = await import('fair-bioheaders/browser');
     const { readingIssues } = await import('../assets/js/table-engine.mjs');
     const wasm = readFileSync(require.resolve('@fair-bioheaders/core/fhcore.wasm'));
     await configureEngine({ wasm, coreVersion: '0.9.0' });
-    errors.push(...readingIssues(await validateMetadata(record), record));
+    errors.push(...readingIssues(await validateMetadata(record), record, entry));
     const yaml = tb.toYaml(record, snapshot);
-    errors.push(...readingIssues(await validateMetadata(yaml, { format: 'yaml' }), record));
+    errors.push(...readingIssues(await validateMetadata(yaml, { format: 'yaml' }), record, entry));
   }
   process.stdout.write(JSON.stringify(errors));
   process.exit(0);

@@ -28,7 +28,9 @@
   },
   "devDependencies": {
     "@axe-core/playwright": "^4.14.1",
+    "@fair-bioheaders/core": "0.9.0",
     "@playwright/test": "^1.66.1",
+    "fair-bioheaders": "https://codeload.github.com/FAIR-bioHeaders/FAIR-bioHeaders-Tools-JavaScript/tar.gz/8c435ad3d2eb04861faf7150b544bb5e996310b9",
     "uglify-js": "^3.17.4",
     "yaml": "2.9.1"
   },
@@ -36,7 +38,8 @@
     "uglify": "uglifyjs node_modules/jquery/dist/jquery.min.js assets/js/plugins/jquery.fitvids.js assets/js/plugins/jquery.greedy-navigation.js assets/js/plugins/jquery.magnific-popup.js assets/js/plugins/stickyfill.min.js assets/js/_main.js assets/js/cite.js -c -m -o assets/js/main.min.js",
     "build:js": "npm run uglify",
     "test:browser": "playwright test",
-    "test:deploy": "python3 scripts/check_deployed.py"
+    "test:deploy": "python3 scripts/check_deployed.py",
+    "build:engine": "node scripts/build_browser_engine.mjs"
   },
   "private": true
 }

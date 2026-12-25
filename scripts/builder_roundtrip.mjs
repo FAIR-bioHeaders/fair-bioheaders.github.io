@@ -9,12 +9,12 @@
 // the Python side, so a broken driver fails loudly instead of agreeing with
 // itself.
 //
-// This is not the toolkit round trip. `fair-bioheaders` is not installed in
-// website CI (pinning a toolkit version there is an open maintainer decision);
-// the dated converter round trips stay the local procedure recorded in
+// This is not the Python toolkit round trip. The JS browser entry checks
+// reconstructed FHR v0.6.0 metadata and regenerated YAML here.
+// The dated converter round trips stay the local procedure recorded in
 // docs/maintenance.md. What is automated here is strictly this repository's
 // own producer/validator boundary: export -> stdlib re-read -> this repo's
-// snapshot validator.
+// snapshot validator and, for the selected FHR target, the browser engine.
 //
 // Modes:
 //   node scripts/builder_roundtrip.mjs --export
@@ -68,7 +68,17 @@ if (process.argv[2] === '--validate') {
   const chunks = [];
   for await (const chunk of process.stdin) chunks.push(chunk);
   const record = JSON.parse(Buffer.concat(chunks).toString('utf8'));
-  process.stdout.write(JSON.stringify(tb.validateRecord(record, snapshot)));
+  const errors = tb.validateRecord(record, snapshot);
+  if (snapshot === snapshots['fhr-v0.6.0.json']) {
+    const { configureEngine, validateMetadata } = await import('fair-bioheaders/browser');
+    const { readingIssues } = await import('../assets/js/table-engine.mjs');
+    const wasm = readFileSync(require.resolve('@fair-bioheaders/core/fhcore.wasm'));
+    await configureEngine({ wasm, coreVersion: '0.9.0' });
+    errors.push(...readingIssues(await validateMetadata(record), record));
+    const yaml = tb.toYaml(record, snapshot);
+    errors.push(...readingIssues(await validateMetadata(yaml, { format: 'yaml' }), record));
+  }
+  process.stdout.write(JSON.stringify(errors));
   process.exit(0);
 }
 

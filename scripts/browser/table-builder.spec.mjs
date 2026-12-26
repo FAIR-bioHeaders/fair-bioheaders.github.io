@@ -725,7 +725,7 @@ async function selectAnnotation(page) {
   await page.fill('#tb-version', '1.0.0');
   await page.fill('#tb-dateCreated', '2026-10-13');
   await page.fill('#tb-genomeReference-accession', 'SYNTHETIC_ASSEMBLY.1');
-  await page.fill('#tb-genomeReference-seqcol_id', 'S'.repeat(32));
+  await page.fill('#tb-genomeReference-seqcol-id', 'S'.repeat(32));
   await page.fill('#tb-checksum', 'A'.repeat(43) + '=');
   await page.click('#tb-add-metadataAuthor');
   await page.fill('#tb-metadataAuthor-0-name', 'Example');
@@ -903,7 +903,9 @@ test('FHGFF3 engine validates both releases and labels the header-only result', 
 });
 
 test('FHGFF3 rejects an altered snapshot after the engine warmed on FHR', async ({ page }) => {
-  await currentFhr(page); // warms the shared engine with valid FHR bytes
+  await currentFhr(page);
+  await page.click('#tb-generate'); // generates the v0.6.0 draft and warms the shared engine
+  await expect(page.locator('#tb-status')).toContainText('local engine checked metadata only');
   await expect(page.locator('#tb-download-yaml')).toBeEnabled();
   await page.route('**/assets/schema/fhgff3-v0.6.0.json', async route => {
     const response = await route.fetch();
@@ -923,8 +925,7 @@ test('FHGFF3 blocks downloads for non-canonical parent checksums the local form 
   await selectAnnotation(page);
   await page.click('#tb-add-derivedFrom');
   await page.fill('#tb-derivedFrom-0-checksum', 'A'.repeat(42) + 'B=');
-  const select = page.locator('#tb-derivedFrom-0-headerType');
-  await expect(select).toBeVisible();
+  await page.selectOption('#tb-derivedFrom-0-headerType', 'FHR');
   await page.selectOption('#tb-derivedFrom-0-relationship', 'annotates');
   await page.click('#tb-generate');
   await refused(page);

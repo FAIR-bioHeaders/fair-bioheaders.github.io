@@ -460,8 +460,10 @@ snapshot in both directions after warming the engine on FHP, and a late YAML
 reading after a release switch.
 **FHT (website #118).** The three released v0.7.0 aliases (w3id with and
 without slash, shared raw tag) export only through the shared engine against
-the frozen snapshot above; the seven released examples cover all three for both
-the record and its YAML. The shared raw-main URL `main/fht.json` is a moving
+the frozen snapshot above; the seven released examples cover all three aliases
+for their exact bytes - six JSON records and the mixed-molecule YAML, each
+re-emitted and re-read - and the engine accepts YAML input natively (the
+#114 lane proves the object+YAML double read on the FHR example). The shared raw-main URL `main/fht.json` is a moving
 citation: rule V1 gives it whatever release the reader holds at read time
 (measured 2026-12-25 on the pinned engine: current `v0.8.0`, byte-identical
 `fht-1.0.json` to v0.7.0 - a dated observation, never a runtime claim). The

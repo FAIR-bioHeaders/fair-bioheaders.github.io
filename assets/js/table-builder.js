@@ -69,9 +69,9 @@
     ],
     FHT: [
       { type: 'FHT', release: 'v0.7.0', declares: '1.0', snapshot: 'fht-v0.7.0.json',
+        engine: { file: 'fht-1.0.json', sha256: '082b0790b7878940c4496c97d7485e32c65de8ba75ecc080e53f04fb44251a43' },
         aliases: ['https://w3id.org/fair-bioheaders/fht/v0.7.0',
-          'https://w3id.org/fair-bioheaders/fht/v0.7.0/', SHARED_RAW + 'v0.7.0/fht.json',
-          SHARED_RAW + 'main/fht.json'] }
+          'https://w3id.org/fair-bioheaders/fht/v0.7.0/', SHARED_RAW + 'v0.7.0/fht.json'] }
     ],
     FHGFF3: [
       { type: 'FHGFF3', release: 'v0.6.0', declares: '1.2', snapshot: 'fhgff3-v0.6.0.json',
@@ -91,6 +91,17 @@
     ]
   };
 
+  // A mutable citation, recognised - never offered. Under rule V1 the shared
+  // raw-main URL names whatever release the reader holds when it reads it
+  // (measured 2026-12-25 on the pinned engine: current = v0.8.0, same bytes as
+  // v0.7.0). This page fetches nothing at validation time and equates no
+  // releases by hash, so it cannot confirm that identity: drafts citing
+  // raw-main get structural feedback against the frozen v0.7.0 snapshot and
+  // no export until an exact released alias is chosen (#118).
+  var FHT_MOVABLE = { type: 'FHT', release: 'raw-main', declares: '1.0',
+    snapshot: 'fht-v0.7.0.json', mutableCitation: true,
+    aliases: [SHARED_RAW + 'main/fht.json'] };
+
   // The historical raw-main development cache. Selecting it is an explicit
   // development action against the documented October 9 copy, never an automatic
   // substitute for a cited release (docs/maintenance.md).
@@ -98,7 +109,7 @@
     declares: 1, legacy: true, aliases: [SCHEMA_URL] };
 
   function allReleases() {
-    return [DEVELOPMENT].concat(RELEASES.FHR, RELEASES.FHP, RELEASES.FHGFF3, RELEASES.FHT);
+    return [DEVELOPMENT].concat(RELEASES.FHR, RELEASES.FHP, RELEASES.FHGFF3, RELEASES.FHT, [FHT_MOVABLE]);
   }
 
   // The FHP itemtype identity is the raw-main FHP schema URL, fixed by the FHP
@@ -926,6 +937,7 @@
     SHARED_RAW: SHARED_RAW,
     RELEASES: RELEASES,
     DEVELOPMENT: DEVELOPMENT,
+    FHT_MOVABLE: FHT_MOVABLE,
     FHP_ITEMTYPE_URL: FHP_ITEMTYPE_URL,
     FHGFF3_ITEMTYPE_URL: FHGFF3_ITEMTYPE_URL,
     FHT_ITEMTYPE_URL: FHT_ITEMTYPE_URL,
@@ -1394,7 +1406,7 @@
       var title = typeof key === 'number' ? 'Entry ' + (key + 1) : String(key).replace(/([a-z])([A-Z])/g, '$1 $2');
       title = title.charAt(0).toUpperCase() + title.slice(1);
       var description = node.description;
-      if (path === 'schema') description = 'Cite a pinned ' + activeType + ' release: ' + releasesFor(activeType).map(function (entry) { return entry.release + ' (schema ' + entry.declares + ')'; }).join(' or ') + ', or a fixed raw-tag alias of the same release. Other releases are unavailable for this type.' + (activeType === 'FHT' ? ' Shared raw-main selects this published FHT snapshot, never a future contract.' : ' Raw-main is unavailable for this type.') + '';
+      if (path === 'schema') description = 'Cite a pinned ' + activeType + ' release: ' + releasesFor(activeType).map(function (entry) { return entry.release + ' (schema ' + entry.declares + ')'; }).join(' or ') + ', or a fixed raw-tag alias of the same release. Other releases are unavailable for this type.' + (activeType === 'FHT' ? ' Shared raw-main is a moving citation: under rule V1 it names the reader\'s current release, so drafts citing it are checked against the frozen v0.7.0 snapshot for feedback only and cannot export.' : ' Raw-main is unavailable for this type.') + '';
       if (path === 'schemaVersion') description = 'Set from the cited release; separate from your resource version.';
       if (key === 'relationship') description = 'Relationship to the parent file; choose from the released vocabulary.';
       if (path === 'checksum') description = 'Producer-supplied sha2-512/256 checksum. Checked structurally only; no file is read or verified.';
@@ -1597,6 +1609,14 @@
     document.getElementById('tb-yaml-source').textContent = outputs.yaml;
     stale = false;
     var preview = outputs;
+    if (entry && entry.mutableCitation) {
+      setStatus('Citation preserved: ' + record.schema + ' is a moving contract. Rule V1 gives it whatever release ' +
+        'the reader holds at read time, this page fetches nothing at validation time, and releases are never equated ' +
+        'by hash, so its exact release identity cannot be confirmed here. The draft was checked against the frozen ' +
+        'v0.7.0 snapshot for feedback only. Downloads stay disabled; to export, cite a released alias such as ' +
+        'https://w3id.org/fair-bioheaders/fht/v0.7.0.', 'error');
+      return;
+    }
     var shared = entry && entry.engine;
     if (shared && !errors.length) {
       setStatus('Checking ' + entry.type + ' metadata locally. Downloads are disabled while validation runs.', 'pending');
@@ -1630,6 +1650,7 @@
   function contractLabel(entry) {
     if (!entry) return 'an unsupported target';
     if (entry === DEVELOPMENT) return 'the cached raw-main development snapshot';
+    if (entry.mutableCitation) return 'the ' + entry.type + ' raw-main citation (moving contract) via the frozen ' + entry.snapshot;
     return entry.type + ' ' + entry.release + ' (schema ' + entry.declares + ')';
   }
 
@@ -1768,7 +1789,15 @@
     // snapshot comes from the registry above. All files are local to this site:
     // citing a URL in the form never causes a network request.
     var development = container.getAttribute('data-schema') || null;
-    var entries = allReleases();
+    // One fetch per snapshot file: entries that share a frozen snapshot (the
+    // released FHT aliases and the recognised moving citation) load it once.
+    var entries = [];
+    var seenSnapshots = {};
+    allReleases().forEach(function (entry) {
+      if (seenSnapshots[entry.snapshot]) return;
+      seenSnapshots[entry.snapshot] = true;
+      entries.push(entry);
+    });
     function load(url, entry) {
       return fetch(url).then(function (response) {
         if (!response.ok) throw new Error('schema request failed');

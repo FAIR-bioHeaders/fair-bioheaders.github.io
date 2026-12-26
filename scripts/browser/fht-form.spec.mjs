@@ -157,3 +157,35 @@ for (const theme of ['light', 'dark']) for (const motion of ['reduce', 'no-prefe
     expect((await new AxeBuilder({page}).analyze()).violations).toEqual([]);
   });
 }
+
+// #118: the released aliases export only through the shared engine; the moving
+// shared raw-main citation gets structural feedback from the frozen snapshot
+// and never a download; it is also never offered as a choice.
+test('FHT engine exports released aliases and blocks the moving citation', async ({ page, browserName }) => {
+  const SHARED = 'https://raw.githubusercontent.com/FAIR-bioHeaders/FAIR-bioHeaders-Specification/';
+  const requests = [];
+  page.on('request', r => requests.push(r.url()));
+  await page.goto('/table-builder/');
+  await page.waitForSelector('#tb-form fieldset');
+  await page.selectOption('#tb-profile', 'FHT');
+  await expect(page.locator('#tb-schema-options option[value="' + SHARED + 'main/fht.json"]')).toHaveCount(0);
+  const record = structuredClone(records.find(([n]) => n === 'de-novo.fht.json')[1]);
+  await populate(page, record);
+  // Moving citation first: recognised, feedback, no export.
+  await page.fill('#tb-schema', SHARED + 'main/fht.json');
+  await page.click('#tb-generate');
+  await expect(page.locator('#tb-status')).toContainText('Citation preserved');
+  await expect(page.locator('#tb-status')).toContainText('https://w3id.org/fair-bioheaders/fht/v0.7.0');
+  await expect(page.locator('#tb-yaml-source')).toContainText('de novo');
+  for (const kind of ['html', 'yaml']) await expect(page.locator('#tb-download-' + kind)).toBeDisabled();
+  // Back to a released alias: the shared engine confirms and the download opens.
+  for (const schema of ['https://w3id.org/fair-bioheaders/fht/v0.7.0', SHARED + 'v0.7.0/fht.json']) {
+    await page.fill('#tb-schema', schema);
+    await page.click('#tb-generate');
+    await expect(page.locator('#tb-status')).toContainText('local engine checked metadata only');
+    await expect(page.locator('#tb-download-yaml')).toBeEnabled();
+  }
+  expect(requests.filter(u => u.endsWith('/fhcore.wasm'))).toHaveLength(1);
+  expect(requests.filter(u => !u.startsWith('http://127.0.0.1:4000/'))).toEqual([]);
+  console.log('FHT engine lane', browserName, requests.length);
+});

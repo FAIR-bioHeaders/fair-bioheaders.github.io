@@ -26,12 +26,13 @@ when you reload. [Jump to the form](#build-a-record), or read
 - **Schema validity** — required fields, scalar types, patterns, and unknown
   properties, following the selected supported schema contract. It does not tighten the schema or
   add new required fields.
-- **FHR v0.6.0, FHP v0.6.0 or v0.4.0, and FHGFF3 v0.6.0 or v0.4.0** — the first
-  time a draft passes the form checks, your browser loads a local WebAssembly
-  engine (about 5 MB) to check the metadata before either download. Keep this
-  page open while it loads. An FHGFF3 result covers **header metadata only**:
-  GFF3 feature rows, FHGM model records, species consistency and file integrity
-  are not checked here. For integers above 9,007,199,254,740,991 use an
+- **FHR v0.6.0, FHP v0.6.0 or v0.4.0, FHGFF3 v0.6.0 or v0.4.0, and released
+  FHT v0.7.0** — the first time a draft passes the form checks, your browser
+  loads a local WebAssembly engine (about 5 MB) to check the metadata before
+  either download. Keep this page open while it loads. An FHGFF3 result covers
+  **header metadata only**: GFF3 feature rows, FHGM model records, species
+  consistency and file integrity are not checked here. For integers above
+  9,007,199,254,740,991 use an
   exact-number runtime.
 - **FHT completeness arithmetic (C1)** — when all five BUSCO counts are supplied,
   completeSingle + completeDuplicated + fragmented + missing must equal total.
@@ -127,7 +128,7 @@ FHR v0.3.1 (numeric schema 1), and FHP/FHGFF3 at their v0.4.0 `"1.0"` contracts.
 A release that is **not** pinned here — v0.5.0, v0.4.1, v0.4.2, or any later one
 — is reported as an unsupported target and blocks downloads; it is never
 validated against whichever schema happens to be newest. FHR raw-main explicitly checks only the historical October 9 cache.
-Shared FHT raw-main selects the pinned v0.7.0 contract; unknown versions never fall back.
+Shared FHT raw-main (`main/fht.json`) is a moving citation: rule V1 names the reader's current release at read time, so drafts citing it are checked against the frozen v0.7.0 snapshot for feedback only and cannot export; cite a released v0.7.0 alias to download. Unknown versions never fall back.
 Switching releases preserves your entries and applies the selected contract,
 including its policy on extra fields.
 The read-only schema version follows the selected release; the genome version

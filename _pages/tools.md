@@ -14,13 +14,26 @@ before interpreting a result or enabling a draft lane.
 
 | Tool | Start here | Scope |
 | --- | --- | --- |
-| Python toolkit | [Install and use the reference implementation](https://github.com/FAIR-bioHeaders/FAIR-bioHeaders-Tools#readme) | File headers, conversion, writing and validation; published 0.13.1 includes normal FHT support |
+| Python toolkit | [Install and use the reference implementation](https://github.com/FAIR-bioHeaders/FAIR-bioHeaders-Tools-Python#readme) | File headers, conversion, writing and validation. The example below pins 0.13.1 for reproducibility. |
 | R | [R setup and reading](/tools/r/) | Native source package for reading, checksums and cited-contract validation |
 | Node.js | [JavaScript setup and reading](/tools/javascript/) | Library around the shared Rust engine (WebAssembly); async reading, validation, verification and stripping |
 | Java | [Java setup and reading](/tools/java/) | Active JVM library and verification CLI; unchanged default reader plus an opt-in shared Rust engine FASTA slice through Chicory |
 | Julia | [Julia setup and reading](/tools/julia/) | Native source package for reading and verification |
-| Browser | [Table builder](/table-builder/) | Prepare typed metadata and download HTML/YAML; structural checks only |
+| File header | [Table builder](/table-builder/) | Check metadata for FHR, FHP, FHT or FHGFF3 and download HTML or YAML |
+| Gene model | [FHGM model builder](/fhgm-builder/) | Check the structure of a single model record and export it as a table, JSON or YAML |
 | Browser lesson | [JavaScript metadata examples](/metadata-viewer/) | Read, query, edit and display authored JSON/HTML metadata; independent of the Node package |
+
+## What a browser check tells you
+
+For an annotation file, choose **FHGFF3** to describe the whole file or **FHGM**
+to describe one model. Neither form reads the underlying features. For a protein
+set, choose **FHP** even if the proteins came from an annotated genome.
+
+The file header builder checks each draft against a local schema. For FHR
+v0.6.0 and FHP v0.6.0 or v0.4.0, it also checks the record and the generated
+YAML with the [local Rust engine](/tools/javascript/#browser-metadata-checks).
+A successful check cannot establish that a checksum matches your file.
+Use a file verifier with the original bytes for that step.
 
 ## Start with the Python command line
 

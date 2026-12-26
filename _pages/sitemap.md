@@ -15,7 +15,11 @@ sitemap: false
   - [FHGFF3 schema reference](/specifications/fhgff3/)
   - [FHGM native gene model records](/specifications/fhgm/)
   - [Metadata mappings (v1 reference)](/mappings/)
-- [FHR table builder](/table-builder/)
+- [Tools and language guides](/tools/)
+- [File header builder](/table-builder/)
+- [FHGM model record builder](/fhgm-builder/)
+- [Metadata viewer and lesson](/metadata-viewer/)
+- [Deposited materials](/deposited-materials/)
 - [Resources and citation](/resources/)
 - [Privacy](/terms/)
 

@@ -20,6 +20,19 @@ npm install 'git+https://github.com/FAIR-bioHeaders/FAIR-bioHeaders-Tools-JavaSc
 This installs the pinned engine from npm. It is separate from the browser
 metadata lesson and from `gff3-validator`.
 
+## Browser metadata checks
+
+The [file header builder](/table-builder/) uses a separate
+[browser entry point](https://github.com/FAIR-bioHeaders/FAIR-bioHeaders-Tools-JavaScript/blob/093394cc8ec8c47f18a0035e7da00ea7a3b6e02c/src/browser.js).
+You can use the form without installing Node.js. The page loads its own
+WebAssembly assets on the first eligible draft that passes the form checks.
+It calls `validateMetadata()` on both the record and the YAML that you can
+download. Your entries stay in the page.
+
+If the engine cannot load, keep the page open, check your connection and
+choose **Validate / Generate** again. Reloading clears your entries. After
+any edit, validate again before downloading either format.
+
 ## Read, verify and strip
 
 The API is asynchronous. Save as `read.mjs`, then run `node read.mjs` with your own

@@ -717,6 +717,20 @@ for (const action of ['edit', 'profile', 'overlap']) {
   });
 }
 
+async function selectAnnotation(page) {
+  await page.selectOption('#tb-profile', 'FHGFF3');
+  await page.fill('#tb-annotation', 'PrivateDraft117');
+  await page.fill('#tb-taxon-name', 'Homo sapiens');
+  await page.fill('#tb-taxon-uri', 'https://identifiers.org/taxonomy:9606');
+  await page.fill('#tb-version', '1.0.0');
+  await page.fill('#tb-dateCreated', '2026-10-13');
+  await page.fill('#tb-genomeReference-accession', 'SYNTHETIC_ASSEMBLY.1');
+  await page.fill('#tb-genomeReference-seqcol-id', 'S'.repeat(32));
+  await page.fill('#tb-checksum', 'A'.repeat(43) + '=');
+  await page.click('#tb-add-metadataAuthor');
+  await page.fill('#tb-metadataAuthor-0-name', 'Example');
+}
+
 async function selectProtein(page) {
   await page.selectOption('#tb-profile', 'FHP');
   await page.fill('#tb-proteome', 'PrivateDraft116');
@@ -865,4 +879,55 @@ test('integer drafts reject whitespace and rounded fractions across profiles', a
   await page.click('#tb-generate');
   await expect(count).not.toHaveAttribute('aria-invalid', 'true');
   await expect(page.locator('#tb-yaml-source')).toContainText('sequenceCount: 5');
+});
+
+// #117: FHGFF3 shares the FHR/FHP engine lane and labels its limits.
+test('FHGFF3 engine validates both releases and labels the header-only result', async ({ page, browserName }) => {
+  const requests = [];
+  page.on('request', r => requests.push(r.url()));
+  await page.goto('/table-builder/');
+  await page.waitForSelector('#tb-schema');
+  await selectAnnotation(page);
+  for (const release of ['v0.6.0', 'v0.4.0']) {
+    await page.fill('#tb-schema', 'https://w3id.org/fair-bioheaders/fhgff3/' + release);
+    await page.press('#tb-generate', 'Enter');
+    await expect(page.locator('#tb-status')).toContainText('FHGFF3 ' + release);
+    await expect(page.locator('#tb-status')).toContainText('local engine checked metadata only');
+    await expect(page.locator('#tb-status')).toContainText('Header metadata only');
+    await expect(page.locator('#tb-download-yaml')).toBeEnabled();
+    await expect(page.locator('#tb-yaml-source')).toContainText('PrivateDraft117');
+  }
+  expect(requests.filter(u => u.endsWith('/fhcore.wasm'))).toHaveLength(1);
+  expect(requests.filter(u => !u.startsWith('http://127.0.0.1:4000/'))).toEqual([]);
+  console.log('FHGFF3 engine requests', browserName, requests.length);
+});
+
+test('FHGFF3 rejects an altered snapshot after the engine warmed on FHR', async ({ page }) => {
+  await currentFhr(page);
+  await page.click('#tb-generate'); // generates the v0.6.0 draft and warms the shared engine
+  await expect(page.locator('#tb-status')).toContainText('local engine checked metadata only');
+  await expect(page.locator('#tb-download-yaml')).toBeEnabled();
+  await page.route('**/assets/schema/fhgff3-v0.6.0.json', async route => {
+    const response = await route.fetch();
+    await route.fulfill({ response, body: (await response.text()) + ' ' }); // parses identically
+  });
+  await page.reload();
+  await page.waitForSelector('#tb-schema');
+  await selectAnnotation(page);
+  await page.click('#tb-generate');
+  await expect(page.locator('#tb-status')).toContainText('validation is unavailable');
+  await refused(page);
+});
+
+test('FHGFF3 blocks downloads for non-canonical parent checksums the local form accepts', async ({ page }) => {
+  await page.goto('/table-builder/');
+  await page.waitForSelector('#tb-schema');
+  await selectAnnotation(page);
+  await page.click('#tb-add-derivedFrom');
+  await page.fill('#tb-derivedFrom-0-checksum', 'A'.repeat(42) + 'B=');
+  await page.selectOption('#tb-derivedFrom-0-headerType', 'FHR');
+  await page.selectOption('#tb-derivedFrom-0-relationship', 'annotates');
+  await page.click('#tb-generate');
+  await refused(page);
+  await expect(page.locator('#tb-status')).toContainText('issue');
 });

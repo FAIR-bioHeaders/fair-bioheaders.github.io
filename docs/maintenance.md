@@ -395,9 +395,9 @@ structural tripwire over this repository's bytes and bindings — it is not a
 toolkit round trip, and the dated 0.11.0/0.12.0 local procedure above stays
 the authority for released-runtime acceptance.
 
-### Local FHR and FHP engine (website #114 and #116)
+### Local FHR, FHP and FHGFF3 engine (website #114, #116 and #117)
 
-The first locally exportable FHR v0.6.0 or FHP v0.6.0/v0.4.0 draft triggers
+The first locally exportable FHR v0.6.0, FHP v0.6.0/v0.4.0 or FHGFF3 v0.6.0/v0.4.0 draft triggers
 one shared engine download. On HTTPS or loopback, the table builder dynamically
 loads `assets/js/table-engine.mjs`. Its import map resolves the public
 `fair-bioheaders/browser` entry and core glue under `assets/metadata/8c435ad3/`.
@@ -416,6 +416,8 @@ store is involved.
 | FHR snapshot and selected `fhr-2.1.json` | SHA-256 `694ab5afaf8c3743eacf9e2aacb5551f7cbe37073b6f4afc3ae4a65b47f9d4df` |
 | FHP v0.6.0 and selected `fhp-1.2.json` | SHA-256 `92a0b3cbcfe69939ebfaac69f0c5958ce426c005873efe8d3e3eb0fc0dab6de5` |
 | FHP v0.4.0 and selected `fhp-1.0.json` | SHA-256 `e3f8f45260b833f931644e87ff7530cb9b4151e67094023dd96edde9a1d90366` |
+| FHGFF3 v0.6.0 and selected `fhgff3-1.2.json` | SHA-256 `1942be4cefc8b3a2537942c2252b45fbcef87a5532486e4fd0f5d4c540e0fbf9` |
+| FHGFF3 v0.4.0 and selected `fhgff3-1.0.json` | SHA-256 `f89635f252f6e204944de99e6c40bad1b0c9b37af5108fce05ee63f6dfd40bbd` |
 
 The site retains the raw bytes for each engine-enabled release in memory.
 It hashes the selected snapshot on each generation, including after a profile
@@ -445,6 +447,16 @@ unsafe or fractional count as draft text for correction, including decimals
 that JavaScript would round to an integer. A precision diagnostic blocks export
 even on a positive schema result. Test a modified snapshot in both directions
 after warming the engine and a late YAML response after changing releases.
+
+**FHGFF3.** All six aliases bind to the matching engine file and digest above.
+The result is explicitly labelled header metadata only: a passing header with
+an admitted `x-fhgm-models` extension gives no verdict on FHGM record structure,
+GFF3 feature rows, species consistency or K1-K6, and the model editor stays
+separate. Parent `derivedFrom[].checksum` values are held to the canonical R4
+form by the engine even when the schema pattern matches. `featureCounts[].count`
+carries the same precision guard as the FHR vital statistics. Test the modified
+snapshot in both directions after warming the engine on FHP, and a late YAML
+reading after a release switch.
 
 **Build and verify.** Use Node 24 and `npm ci --ignore-scripts`. The lock binds
 both downloads by SHA-512. Run `npm run build:engine` to regenerate the local

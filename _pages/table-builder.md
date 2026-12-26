@@ -26,10 +26,13 @@ when you reload. [Jump to the form](#build-a-record), or read
 - **Schema validity** — required fields, scalar types, patterns, and unknown
   properties, following the selected supported schema contract. It does not tighten the schema or
   add new required fields.
-- **FHR v0.6.0 and FHP v0.6.0 or v0.4.0** — the first time a draft passes the form
-  checks, your browser loads a local WebAssembly engine (about 5 MB) to check
-  the metadata before either download. Keep this page open while it loads.
-  For integers above 9,007,199,254,740,991 use an exact-number runtime.
+- **FHR v0.6.0, FHP v0.6.0 or v0.4.0, and FHGFF3 v0.6.0 or v0.4.0** — the first
+  time a draft passes the form checks, your browser loads a local WebAssembly
+  engine (about 5 MB) to check the metadata before either download. Keep this
+  page open while it loads. An FHGFF3 result covers **header metadata only**:
+  GFF3 feature rows, FHGM model records, species consistency and file integrity
+  are not checked here. For integers above 9,007,199,254,740,991 use an
+  exact-number runtime.
 - **FHT completeness arithmetic (C1)** — when all five BUSCO counts are supplied,
   completeSingle + completeDuplicated + fragmented + missing must equal total.
   Partial completeness stays partial; no count is inferred. Numeric values outside

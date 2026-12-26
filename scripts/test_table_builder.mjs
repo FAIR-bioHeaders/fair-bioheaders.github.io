@@ -973,3 +973,113 @@ test('FHP refusals, identity changes and precision warnings prevent export', asy
   assert.deepEqual(readingIssues(warning, record, entry)[0].path, ['x-extra', 'count']);
   assert.ok(tb.validateRecord(record, snapshots[entry.snapshot]).some(e => e.kind === 'unsupported-value'));
 });
+
+// #117 FHGFF3: the shared engine binds all six citations to the exact frozen
+// snapshots, for object and YAML, on both released fixtures.
+test('FHGFF3 engine binds all six citations to the exact snapshots for object and YAML', async () => {
+  await configureEngine({ wasm: readFileSync(require.resolve('@fair-bioheaders/core/fhcore.wasm')), coreVersion: '0.9.0' });
+  assert.deepEqual(tb.RELEASES.FHGFF3.map(e => [e.release, e.aliases.length]), [['v0.6.0', 3], ['v0.4.0', 3]]);
+  for (const entry of tb.RELEASES.FHGFF3) {
+    const snapshot = snapshots[entry.snapshot];
+    assert.equal(entry.engine.sha256, sha256(read('../assets/schema/' + entry.snapshot)), entry.release);
+    const directory = entry.release === 'v0.4.0' ? 'family-v0.4.0' : 'family-v0.6.0';
+    for (const schema of entry.aliases) {
+      for (const file of ['minimal-reference.fhgff3.json', 'rich.fhgff3.yaml']) {
+        const base = parse(read('./fixtures/' + directory + '/' + file).toString());
+        const record = { ...base, schema, schemaVersion: entry.declares };
+        assert.deepEqual(tb.validateRecord(record, snapshot), [], schema + ' ' + file);
+        const yaml = tb.toYaml(record, snapshot);
+        assert.deepEqual(parse(yaml), record);
+        for (const result of [await validateMetadata(record), await validateMetadata(yaml, { format: 'yaml' })]) {
+          assert.equal(result.selection.type, 'FHGFF3');
+          assert.equal(result.selection.release, entry.release);
+          assert.equal(result.selection.schemaFile, entry.engine.file);
+          assert.equal(result.selection.schemaSha256, entry.engine.sha256);
+          assert.equal(result.outcome, 'valid');
+          assert.deepEqual(readingIssues(result, record, entry), []);
+        }
+      }
+    }
+  }
+});
+
+test('FHGFF3 refusals, identity changes and precision warnings prevent export', async () => {
+  await configureEngine({ wasm: readFileSync(require.resolve('@fair-bioheaders/core/fhcore.wasm')), coreVersion: '0.9.0' });
+  const base = parse(read('./fixtures/family-v0.6.0/rich.fhgff3.yaml').toString());
+  const entry = tb.selectRelease(base.schema);
+  assert.equal(entry.type, 'FHGFF3');
+  const valid = await validateMetadata(base);
+  assert.deepEqual(readingIssues(valid, base, entry), []);
+  for (const change of [{ type: 'FHP' }, { release: 'v0.4.0' }, { draft: true },
+    { schemaFile: 'fhgff3-1.0.json' }, { schemaSha256: 'wrong' }]) {
+    assert.ok(readingIssues({ ...valid, selection: { ...valid.selection, ...change } }, base, entry).length,
+      JSON.stringify(change));
+  }
+  // Parent checksum syntax (the released rich fixture carries one derivedFrom parent).
+  const parentBad = { ...base, derivedFrom: base.derivedFrom.map((p, i) => i === 0
+    ? { ...p, checksum: 'A'.repeat(42) + 'B=' } : p) };
+  const parentReading = await validateMetadata(parentBad);
+  assert.equal(parentReading.outcome, 'invalid');
+  assert.ok(readingIssues(parentReading, parentBad, entry).length);
+  assert.ok(readingIssues(parentReading, parentBad, entry)
+    .some(e => e.path.join('.') === 'derivedFrom.0.checksum'));
+  // Malformed metadata yields no verdict to export.
+  assert.ok(readingIssues(await validateMetadata('{'), base, entry).length);
+  // Unsafe integers: valid reading, PRECISION warning at the exact pointer, export blocked.
+  const withKey = { ...base, schema: entry.aliases[0], schemaVersion: entry.declares };
+  const yamlKey = tb.toYaml(withKey, snapshots[entry.snapshot]);
+  const at = yamlKey.indexOf('featureCounts:');
+  const first = yamlKey.indexOf('count: 1', at);
+  assert.ok(at > 0 && first > at);
+  const big = yamlKey.slice(0, first) + 'count: 9007199254740993' + yamlKey.slice(first + 'count: 1'.length);
+  const large = await validateMetadata(big, { format: 'yaml' });
+  assert.equal(large.valid, true);
+  assert.ok(large.warnings.some(w => w.includes('9007199254740993')));
+  const flagged = readingIssues(large, withKey, entry);
+  assert.ok(flagged.length && flagged.some(e => e.path[e.path.length - 1] === 'count'
+    && e.path.includes('featureCounts')), JSON.stringify(flagged));
+  // Wrong selection targets: unknown releases never fall back, cross-family reads never pass.
+  assert.equal(tb.selectRelease('https://w3id.org/fair-bioheaders/fhgff3/v0.5.0'), null);
+  const fhp = parse(read('./fixtures/family-v0.6.0/rich-database.fhp.json').toString());
+  const cross = await validateMetadata(fhp);
+  assert.ok(readingIssues(cross, fhp, entry).length); // FHP reading under the FHGFF3 entry
+  // Incompatible selections: an FHGFF3-shaped record citing another family's alias.
+  const swapped = { ...base, schema: 'https://w3id.org/fair-bioheaders/fhp/v0.6.0' };
+  const swappedEntry = tb.selectRelease(swapped.schema);
+  assert.equal(swappedEntry.type, 'FHP');
+  const swappedReading = await validateMetadata({ ...swapped, schemaVersion: swappedEntry.declares });
+  assert.ok(readingIssues(swappedReading, swapped, entry).length, 'FHGFF3 entry must not adopt an FHP selection');
+});
+
+test('checkDraft re-verifies the snapshot bytes after another profile warmed the engine', async () => {
+  const engine = await import('../assets/js/table-engine.mjs');
+  const wasmPath = require.resolve('@fair-bioheaders/core/fhcore.wasm');
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = async (url) => {
+    if (String(url).endsWith('fhcore.wasm')) {
+      return { ok: true, arrayBuffer: async () => readFileSync(wasmPath).buffer };
+    }
+    throw new Error('unexpected fetch ' + String(url)); // the page fetches nothing else at check time
+  };
+  try {
+    const fhpEntry = tb.selectRelease('https://w3id.org/fair-bioheaders/fhp/v0.6.0');
+    const fhp = parse(read('./fixtures/family-v0.6.0/rich-mixed-canonical.fhp.yaml').toString());
+    const fhpYaml = tb.toYaml(fhp, snapshots[fhpEntry.snapshot]);
+    assert.deepEqual(await engine.checkDraft(fhp, fhpYaml, fhpEntry,
+      read('../assets/schema/' + fhpEntry.snapshot)), []); // engine now warm from FHP
+    const gffEntry = tb.selectRelease('https://w3id.org/fair-bioheaders/fhgff3/v0.6.0');
+    const gff = parse(read('./fixtures/family-v0.6.0/rich.fhgff3.yaml').toString());
+    const gffYaml = tb.toYaml(gff, snapshots[gffEntry.snapshot]);
+    assert.deepEqual(await engine.checkDraft(gff, gffYaml, gffEntry,
+      read('../assets/schema/' + gffEntry.snapshot)), []);
+    // Substitution after warm-up: 0.4.0 bytes under the 0.6.0 entry (and vice versa) throw.
+    await assert.rejects(() => engine.checkDraft(gff, gffYaml, gffEntry,
+      read('../assets/schema/fhgff3-v0.4.0.json')), /Unknown form snapshot/);
+    await assert.rejects(() => engine.checkDraft(gff, gffYaml, gffEntry,
+      read('../assets/schema/fhgff3-v0.6.0.json')
+        .subarray(0, read('../assets/schema/fhgff3-v0.6.0.json').length - 1)), /Unknown form snapshot/);
+    await assert.rejects(() => engine.checkDraft(gff, gffYaml, gffEntry, null), /Unknown form snapshot/);
+  } finally {
+    globalThis.fetch = realFetch;
+  }
+});

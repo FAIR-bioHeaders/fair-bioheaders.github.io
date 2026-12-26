@@ -1789,7 +1789,15 @@
     // snapshot comes from the registry above. All files are local to this site:
     // citing a URL in the form never causes a network request.
     var development = container.getAttribute('data-schema') || null;
-    var entries = allReleases();
+    // One fetch per snapshot file: entries that share a frozen snapshot (the
+    // released FHT aliases and the recognised moving citation) load it once.
+    var entries = [];
+    var seenSnapshots = {};
+    allReleases().forEach(function (entry) {
+      if (seenSnapshots[entry.snapshot]) return;
+      seenSnapshots[entry.snapshot] = true;
+      entries.push(entry);
+    });
     function load(url, entry) {
       return fetch(url).then(function (response) {
         if (!response.ok) throw new Error('schema request failed');

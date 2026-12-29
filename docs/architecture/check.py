@@ -30,6 +30,13 @@ def same(what, a, b, fix):
     if a - b: wrong.append(f"{what}: {sorted(a - b)} {fix}")
 
 
+def part(where, pattern, source):
+    """The code a check reads; if it is gone, say so and check the rest."""
+    m = re.search(pattern, source, re.S)
+    if not m: wrong.append(f"{where}: the code this check reads is gone or renamed: {pattern!r}")
+    return m[m.re.groups] if m else ""
+
+
 def gh(path, *args):
     for _ in range(5):
         try: r = subprocess.run(["gh", "api", *args, path], capture_output=True, text=True, timeout=15)
@@ -58,13 +65,14 @@ for box, f in facts.items():
 if ONLINE:
     got = gh("orgs/FAIR-bioHeaders/repos?per_page=100", "--paginate", "--jq", ".[].name")
     repos = {r for r in (got or "").split() if "-Tools-" in r or r.endswith("Nextflow")}
+    if got is not None and not repos: wrong.append("family: the list of repositories came back without any")
     same("family", repos, {f["repo"] for f in facts.values() if "repo" in f} | left_out, "is a repository: draw it or say why not")
 
 steps = set(re.findall(r'^\s*(\w+)\(\["\1<br/>', text["file-life"], re.M))
 want = set(FACTS["file-life"]["steps"])
 same("file-life", steps ^ want, set(), "is not both drawn and listed")
 api = (TOOLS / "crates/fair-bioheaders-tools-python/python/fair_bioheaders_tools/__init__.py").read_text()
-api = re.search(r"\nclass Engine:.*?(?=\nclass |\Z)", api, re.S)[0]
+api = part("file-life", r"\nclass Engine:.*?(?=\nclass |\Z)", api)
 ops, listed = set(re.findall(r"\n    (?:async )?def ([a-z]\w*)\(", api)), want | set(FACTS["file-life_not_drawn"])
 same("file-life", ops, listed, "is an engine operation: draw it or say why not")
 same("file-life", listed, ops, "is no longer an engine operation")
@@ -89,9 +97,9 @@ for a, bs in {"binding": ["operations", "extras"], "operations": ["reading", "ru
 result, report = FACTS["result"], (SRC / "report.rs").read_text()
 def order(what, a, b):
     if a != b: wrong.append(f"result: {what} are {b} in the engine, not {a}")
-order("the layers", result["layers"] + list(FACTS["result_not_drawn"]), [x.lower() for x in re.findall(r"Layer::(\w+)", re.search(r"ALL: \[Layer; \d+\] = \[(.*?)\]", report, re.S)[1])])
-order("the outcomes, first to last,", list(dict.fromkeys(result["outcomes"])), list(dict.fromkeys(x.lower() for x in re.findall(r"Outcome::(\w+)", re.search(r"let outcome = if.*?\n        \};", (SRC / "engine.rs").read_text(), re.S)[0]))))
-same("result", set(re.findall(r"    (\w+),", re.search(r"enum Outcome \{(.*?)\n\}", report, re.S)[1])), {x.capitalize() for x in result["outcomes"]}, "is an outcome that is not drawn")
+order("the layers", result["layers"] + list(FACTS["result_not_drawn"]), [x.lower() for x in re.findall(r"Layer::(\w+)", part("result", r"ALL: \[Layer; \d+\] = \[(.*?)\]", report))])
+order("the outcomes, first to last,", list(dict.fromkeys(result["outcomes"])), list(dict.fromkeys(x.lower() for x in re.findall(r"Outcome::(\w+)", part("result", r"let outcome = if.*?\n        \};", (SRC / "engine.rs").read_text())))))
+same("result", set(re.findall(r"    (\w+),", part("result", r"enum Outcome \{(.*?)\n\}", report))), {x.capitalize() for x in result["outcomes"]}, "is an outcome that is not drawn")
 same("result", named(text["result"]) - {"file", "first"} ^ set(result["layers"]), set(), "is not both drawn and listed")
 drawn_order = re.findall(r"first -->\|\d\| (\w+)", text["result"])
 order("the outcomes as drawn", drawn_order, result["outcomes"])

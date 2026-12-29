@@ -1,0 +1,37 @@
+%%{init: {"flowchart": {"wrappingWidth": 320}}}%%
+flowchart TB
+  subgraph connectors[" "]
+    direction LR
+    capi["C library"]
+    python["Python package"]
+    wasm["WebAssembly<br/>module"]
+  end
+  subgraph engine[" "]
+    direction TB
+    binding["<b>Shared interface</b><br/>the same options, results and<br/>errors for every language"]
+    operations["<b>Operations</b><br/>verify, combine, convert,<br/>strip and migrate"]
+    extras["<b>Other tools</b><br/>links between files, web pages,<br/>statistics, sequence digests"]
+    subgraph parts[" "]
+      direction LR
+      reading["<b>Reading</b><br/>unpacks the file, finds the<br/>header, reads its metadata"]
+      rules["<b>Rules</b><br/>chooses the schema and<br/>checks the metadata against it"]
+      checksum["<b>Checksum</b><br/>of the whole file, except<br/>the checksum line itself"]
+      writing["<b>Writing</b><br/>puts the header into text and<br/>replaces files safely"]
+      reading ~~~ rules ~~~ checksum ~~~ writing
+    end
+    report["<b>Report</b><br/>what passed, what did not<br/>and where"]
+  end
+  capi & python & wasm --> binding
+  binding --> operations & extras
+  operations & extras --> parts
+  parts --> report
+
+  classDef full fill:#dbeafe,stroke:#1f4e79,color:#1a202c
+  classDef core fill:#1f4e79,stroke:#163a5a,color:#ffffff
+  classDef thing fill:#fff4d6,stroke:#b7791f,color:#1a202c
+  class capi,python,wasm,extras,reading,rules,checksum,writing full
+  class binding,operations core
+  class report thing
+  style connectors fill:#f7fafc,stroke:#cbd5e0
+  style engine fill:#f7fafc,stroke:#cbd5e0
+  style parts fill:#ffffff,stroke:#cbd5e0

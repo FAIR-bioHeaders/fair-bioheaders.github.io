@@ -1,0 +1,180 @@
+{
+  "family": {
+    "spec": {
+      "repo": "FAIR-bioHeaders-Specification",
+      "file": "README.md",
+      "has": "schema"
+    },
+    "engine": {
+      "here": "crates/fair-bioheaders-tools/Cargo.toml",
+      "has": "name = \"fair-bioheaders-tools\""
+    },
+    "capi": {
+      "here": "crates/fair-bioheaders-tools-capi/Cargo.toml",
+      "has": "fair-bioheaders-tools"
+    },
+    "pybind": {
+      "here": "crates/fair-bioheaders-tools-python/pyproject.toml",
+      "has": "name = \"fair-bioheaders-tools\""
+    },
+    "wasm": {
+      "here": "crates/fair-bioheaders-tools-wasm/Cargo.toml",
+      "has": "path = \"../fair-bioheaders-tools\""
+    },
+    "js": {
+      "repo": "FAIR-bioHeaders-Tools-JavaScript",
+      "file": "README.md",
+      "has": "no JavaScript fallback",
+      "says": "runs on the engine"
+    },
+    "java": {
+      "repo": "FAIR-bioHeaders-Tools-Java",
+      "file": "README.md",
+      "has": "Shared Rust engine \\(opt-in",
+      "says": "moving over"
+    },
+    "julia": {
+      "repo": "FAIR-bioHeaders-Tools-Julia",
+      "file": "README.md",
+      "has": "Opt-in Rust verification",
+      "says": "moving over"
+    },
+    "perl": {
+      "repo": "FAIR-bioHeaders-Tools-Perl",
+      "file": "README.md",
+      "has": "planned thin Perl wrapper",
+      "says": "planned"
+    },
+    "r": {
+      "repo": "FAIR-bioHeaders-Tools-R",
+      "file": "DESCRIPTION",
+      "has": "computed by\\s+the shared FAIR-bioHeaders Rust core",
+      "says": "checksums so far"
+    },
+    "toolkit": {
+      "repo": "FAIR-bioHeaders-Tools-Python",
+      "file": "bioheaders/_engine.py",
+      "has": "The default backend is the pure-Python reader",
+      "says": "moving over"
+    },
+    "galaxy": {
+      "here": "galaxy/tools/fair_bioheaders/macros.xml",
+      "has": "type=\"package\"[^>]*>fair-bioheaders<"
+    },
+    "nextflow": {
+      "repo": "FAIR-bioHeaders-Nextflow",
+      "file": "environment/requirements.txt",
+      "has": "fair-bioheaders @"
+    }
+  },
+  "family_not_drawn": {
+    "fair-bioheaders-tools-bundles": "part of the engine: the built-in schemas",
+    "FAIR-bioHeader-Tools-Janeway-Plugin": "planning only"
+  },
+  "file-life": {
+    "steps": [
+      "combine",
+      "verify",
+      "convert",
+      "strip",
+      "migrate"
+    ]
+  },
+  "file-life_not_drawn": {
+    "validate": "verify without the checksum",
+    "validate_whole": "verify without the checksum",
+    "migrate_path": "migrate, file to file",
+    "ledger_merge": "part of migrate",
+    "emit": "part of migrate",
+    "stream": "the same steps in pieces",
+    "provenance": "about the engine, not a file",
+    "verify_parent_links": "between files",
+    "genome_reference_result": "between files",
+    "vital_stats": "statistics",
+    "seqcol": "sequence digests",
+    "gff3_header_report": "for gff3-validator",
+    "fhgm_check_models": "draft",
+    "microdata_export": "web pages",
+    "microdata_embed": "web pages"
+  },
+  "inside": {
+    "connectors": {
+      "capi": "fair-bioheaders-tools-capi",
+      "python": "fair-bioheaders-tools-python",
+      "wasm": "fair-bioheaders-tools-wasm"
+    },
+    "modules": {
+      "binding": [
+        "binding"
+      ],
+      "operations": [
+        "engine",
+        "combine",
+        "convert",
+        "strip",
+        "migrate"
+      ],
+      "extras": [
+        "export",
+        "fhgm",
+        "header_report",
+        "jsonld",
+        "microdata",
+        "parentlink",
+        "seqcol",
+        "vitalstats"
+      ],
+      "reading": [
+        "framing",
+        "gzip",
+        "json",
+        "text",
+        "value",
+        "yaml",
+        "yaml_flow",
+        "yaml_queue"
+      ],
+      "rules": [
+        "family",
+        "schema",
+        "selection"
+      ],
+      "checksum": [
+        "checksum"
+      ],
+      "writing": [
+        "fsafe",
+        "serialize"
+      ],
+      "report": [
+        "diagnostics",
+        "report"
+      ]
+    }
+  },
+  "inside_not_drawn": {
+    "html_entities": "a table for microdata",
+    "pyrepr_table": "a table for messages",
+    "radix": "number conversion",
+    "room_mark": "tests only"
+  },
+  "result": {
+    "layers": [
+      "framing",
+      "yaml",
+      "selection",
+      "schema",
+      "family",
+      "checksum"
+    ],
+    "outcomes": [
+      "limit",
+      "unsupported",
+      "invalid",
+      "valid"
+    ]
+  },
+  "result_not_drawn": {
+    "model": "never run by the engine"
+  }
+}

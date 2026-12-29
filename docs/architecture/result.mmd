@@ -1,0 +1,31 @@
+%%{init: {"flowchart": {"wrappingWidth": 320}}}%%
+flowchart TB
+  file["<b>File with a header</b>"]
+  framing(["<b>1. Header</b><br/>is there one, and is<br/>it laid out correctly?"])
+  yaml(["<b>2. Metadata</b><br/>can it be read<br/>without ambiguity?"])
+  selection(["<b>3. Version</b><br/>which published<br/>schema applies?"])
+  schema(["<b>4. Schema</b><br/>does the metadata<br/>follow it?"])
+  family(["<b>5. Other rules</b><br/>such as: is this the right<br/>header for this kind of file?"])
+  checksum(["<b>6. Checksum</b><br/>is the file unchanged?<br/>(verify only)"])
+  file --> framing --> yaml --> selection --> schema --> family
+  framing --> checksum
+
+  first["<b>The result is the first that applies</b>"]
+  family & checksum --> first
+  first -->|1| limit["<b>limit</b><br/>a size or depth limit<br/>stopped the reading"]
+  first -->|2| unsupported["<b>unsupported</b><br/>the cited version is<br/>one it does not know"]
+  first -->|3| invalid["<b>invalid</b><br/>a check failed,<br/>or could not run"]
+  first -->|4| valid["<b>valid</b><br/>every check passed"]
+
+  classDef main fill:#1f4e79,stroke:#163a5a,color:#ffffff
+  classDef step fill:#dbeafe,stroke:#1f4e79,color:#1a202c
+  classDef ask fill:#ffffff,stroke:#1f4e79,color:#1a202c
+  classDef thing fill:#fff4d6,stroke:#b7791f,color:#1a202c
+  classDef good fill:#e6f4ea,stroke:#2f855a,color:#1a202c
+  classDef bad fill:#fde8e8,stroke:#c53030,color:#1a202c
+  class file main
+  class framing,yaml,selection,schema,family,checksum step
+  class first ask
+  class limit,unsupported thing
+  class valid good
+  class invalid bad

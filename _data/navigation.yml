@@ -23,6 +23,8 @@ main:
   - title: "Tools & language guides"
     url: /tools/
     children:
+      - title: "How it works"
+        url: /how-it-works/
       - title: "Language libraries"
         url: /language-libraries/
       - title: "R"

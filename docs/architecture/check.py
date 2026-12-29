@@ -32,7 +32,8 @@ def same(what, a, b, fix):
 
 def gh(path, *args):
     for _ in range(5):
-        r = subprocess.run(["gh", "api", *args, path], capture_output=True, text=True, timeout=30)
+        try: r = subprocess.run(["gh", "api", *args, path], capture_output=True, text=True, timeout=15)
+        except subprocess.TimeoutExpired: continue
         if r.returncode == 0: return r.stdout
         if "HTTP 404" in r.stderr: return ""
     unreached.append(path)
@@ -55,7 +56,7 @@ for box, f in facts.items():
         got = gh(f"repos/FAIR-bioHeaders/{f['repo']}/contents/{f['file']}", "-H", "Accept: application/vnd.github.raw")
         if got is not None and not re.search(f["has"], got): wrong.append(f"family: {box}: {f['repo']}/{f['file']} no longer has {f['has']!r}")
 if ONLINE:
-    got = gh("orgs/FAIR-bioHeaders/repos?per_page=100", "--jq", ".[].name")
+    got = gh("orgs/FAIR-bioHeaders/repos?per_page=100", "--paginate", "--jq", ".[].name")
     repos = {r for r in (got or "").split() if "-Tools-" in r or r.endswith("Nextflow")}
     same("family", repos, {f["repo"] for f in facts.values() if "repo" in f} | left_out, "is a repository: draw it or say why not")
 
@@ -64,7 +65,7 @@ want = set(FACTS["file-life"]["steps"])
 same("file-life", steps ^ want, set(), "is not both drawn and listed")
 api = (TOOLS / "crates/fair-bioheaders-tools-python/python/fair_bioheaders_tools/__init__.py").read_text()
 api = re.search(r"\nclass Engine:.*?(?=\nclass |\Z)", api, re.S)[0]
-ops, listed = set(re.findall(r"\n    def ([a-z]\w*)\(", api)), want | set(FACTS["file-life_not_drawn"])
+ops, listed = set(re.findall(r"\n    (?:async )?def ([a-z]\w*)\(", api)), want | set(FACTS["file-life_not_drawn"])
 same("file-life", ops, listed, "is an engine operation: draw it or say why not")
 same("file-life", listed, ops, "is no longer an engine operation")
 

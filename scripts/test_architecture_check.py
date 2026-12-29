@@ -31,9 +31,9 @@ class ArchitectureCheck(unittest.TestCase):
                 before = file.read_bytes()
                 file.write_bytes(before + b'\n')
                 code, out = self.check()
+                file.write_bytes(before)  # before the assertions, so a failure cannot reach the next subtest
                 self.assertEqual(code, 1)
                 self.assertIn('result.png was not made from', out)
-                file.write_bytes(before)
 
 
 if __name__ == '__main__':

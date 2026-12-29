@@ -1,0 +1,49 @@
+flowchart TB
+  spec["<b>Specification</b><br/>what a header may say,<br/>as published schemas"]
+  engine["<b>Rust engine</b><br/>reads, checks, writes and<br/>upgrades headers"]
+  spec -->|schemas are built in| engine
+
+  subgraph bindings[" "]
+    direction LR
+    capi["C library"]
+    pybind["Python package<br/>fair-bioheaders-tools"]
+    wasm["WebAssembly<br/>module"]
+  end
+  engine --> capi & pybind & wasm
+
+  subgraph libs[" "]
+    direction LR
+    r["R"]
+    julia["Julia"]
+    perl["Perl"]
+    toolkit["Python toolkit<br/>and command line"]
+    java["Java"]
+    js["JavaScript"]
+  end
+  engine -.->|checksums so far| r
+  capi -.->|moving over| julia
+  capi -.->|planned| perl
+  pybind -.->|moving over| toolkit
+  wasm -.->|moving over| java
+  wasm --> js
+
+  subgraph platforms[" "]
+    direction LR
+    galaxy["Galaxy"]
+    nextflow["Nextflow"]
+  end
+  toolkit --> galaxy & nextflow
+
+  classDef source fill:#fff4d6,stroke:#b7791f,color:#1a202c
+  classDef core fill:#1f4e79,stroke:#163a5a,color:#ffffff
+  classDef full fill:#dbeafe,stroke:#1f4e79,color:#1a202c
+  classDef part fill:#ffffff,stroke:#1f4e79,stroke-dasharray:5 4,color:#1a202c
+  classDef use fill:#e6f4ea,stroke:#2f855a,color:#1a202c
+  class spec source
+  class engine core
+  class capi,pybind,wasm,js full
+  class r,julia,perl,toolkit,java part
+  class galaxy,nextflow use
+  style bindings fill:#f7fafc,stroke:#cbd5e0
+  style libs fill:#f7fafc,stroke:#cbd5e0
+  style platforms fill:#f7fafc,stroke:#cbd5e0

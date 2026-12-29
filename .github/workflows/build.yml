@@ -38,6 +38,8 @@ jobs:
         run: python3 scripts/mapping_crosswalk.py --check
       - name: Install native model reference validator
         run: python3 -m pip install 'jsonschema[format]==4.26.0'
+      - name: Verify the /how-it-works/ images match their text
+        run: python3 docs/architecture/check.py
       - name: Test site regression checks
         run: python3 -m unittest discover -s scripts -p 'test_*.py'
       - name: Test citation generator

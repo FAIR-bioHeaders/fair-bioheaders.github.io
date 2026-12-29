@@ -1,0 +1,24 @@
+flowchart LR
+  meta["<b>Metadata</b><br/>YAML or JSON"]
+  data["<b>Data file</b><br/>FASTA, GFA or GFF3"]
+  combine(["combine<br/>adds the header and<br/>its checksum"])
+  file["<b>File with a header</b><br/>metadata, then the<br/>original data"]
+  meta --> combine
+  data --> combine
+  combine --> file
+
+  verify(["verify<br/>checks the metadata<br/>and the checksum"])
+  convert(["convert<br/>copies the metadata out"])
+  strip(["strip<br/>takes the header off"])
+  migrate(["migrate<br/>moves an older header to<br/>the current specification"])
+  file --> verify --> report["<b>Report</b><br/>what passed,<br/>what did not"]
+  file --> convert --> metaout["<b>Metadata</b><br/>YAML or JSON"]
+  file --> strip --> plain["<b>Data file</b><br/>without the header"]
+  file --> migrate --> newer["<b>File with a<br/>current header</b>"]
+
+  classDef thing fill:#fff4d6,stroke:#b7791f,color:#1a202c
+  classDef main fill:#1f4e79,stroke:#163a5a,color:#ffffff
+  classDef step fill:#dbeafe,stroke:#1f4e79,color:#1a202c
+  class meta,data,report,metaout,plain,newer thing
+  class file main
+  class combine,verify,convert,strip,migrate step

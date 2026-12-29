@@ -1,0 +1,35 @@
+name: Diagrams
+# The diagrams of /how-it-works/ against the software they show. Weekly, so
+# that a change elsewhere never blocks an unrelated pull request here.
+on:
+  schedule:
+    - cron: '43 9 * * 1'
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - docs/architecture/**
+      - images/architecture/**
+      - .github/workflows/diagrams.yml
+permissions:
+  contents: read
+jobs:
+  up-to-date:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: FAIR-bioHeaders/FAIR-bioHeaders-Tools
+          path: tools-checkout
+          persist-credentials: false
+      - name: Compare the diagrams with the software
+        run: python3 docs/architecture/check.py tools-checkout
+      # Not on a pull request, whose own script must not get the token.
+      - name: Compare them with the other repositories
+        if: github.event_name != 'pull_request'
+        run: python3 docs/architecture/check.py tools-checkout --online
+        env:
+          GH_TOKEN: ${{ github.token }}

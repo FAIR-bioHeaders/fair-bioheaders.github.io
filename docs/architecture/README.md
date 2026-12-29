@@ -11,9 +11,9 @@ and run `render.sh`. Update the words and the image description on
 `check.py` keeps them true:
 
 - Every pull request: each image was made from today's text.
-- Weekly, and on pull requests that touch the diagrams: every box, arrow and
-  order is compared with FAIR-bioHeaders-Tools and the language repositories. A
-  failure says what no longer matches.
+- Pull requests that touch the diagrams: every box, arrow and order is also
+  compared with FAIR-bioHeaders-Tools.
+- Weekly: the language repositories too. A failure says what no longer matches.
 
 A language library is shown as moving over until its own repository says that
 it runs on the engine by default. The weekly check fails when that text

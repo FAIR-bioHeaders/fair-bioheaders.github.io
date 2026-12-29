@@ -26,6 +26,10 @@ jobs:
           path: tools-checkout
           persist-credentials: false
       - name: Compare the diagrams with the software
+        run: python3 docs/architecture/check.py tools-checkout
+      # Not on a pull request, whose own script must not get the token.
+      - name: Compare them with the other repositories
+        if: github.event_name != 'pull_request'
         run: python3 docs/architecture/check.py tools-checkout --online
         env:
           GH_TOKEN: ${{ github.token }}

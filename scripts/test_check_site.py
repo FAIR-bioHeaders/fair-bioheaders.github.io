@@ -365,10 +365,6 @@ class IconFontChecks(unittest.TestCase):
         self.assertEqual(Page('<i class="factual"></i>').icons, [])
 
 
-if __name__ == '__main__':
-    unittest.main()
-
-
 class SitemapAllowListChecks(unittest.TestCase):
     def test_existing_and_new_routes_are_allowed(self):
         for path in ('/', '/publications/', '/resources/', '/guide/', '/table-builder/', '/fhgm-builder/',
@@ -596,10 +592,6 @@ class FhgmNativePageChecks(unittest.TestCase):
         self.assertTrue(any('unrequested generated header inventory' in error for error in errors))
 
 
-if __name__ == '__main__':
-    unittest.main()
-
-
 class PublicationIdentityChecks(unittest.TestCase):
     def test_highwire_jsonld_and_visible_doi_must_agree(self):
         from check_site import publication_identity_errors
@@ -628,3 +620,7 @@ class SitemapCompletenessChecks(unittest.TestCase):
         missing = [url for url in complete if not url.endswith('/tools/julia/')]
         self.assertTrue(any('/tools/julia/' in e for e in sitemap_route_errors(missing)))
         self.assertTrue(any('outside' in e for e in sitemap_route_errors(complete + ['https://evil.test/'])))
+
+
+if __name__ == '__main__':
+    unittest.main()

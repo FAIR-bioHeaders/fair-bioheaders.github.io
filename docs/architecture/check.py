@@ -42,11 +42,11 @@ boxes = set(re.findall(r'^\s*(?!subgraph)(\w+)\["', text["family"], re.M))
 facts = FACTS["family"]
 same("family", boxes, set(facts), "drawn without evidence")
 same("family", set(facts), boxes, "has evidence but is not drawn")
-drawn = json.dumps(facts) + json.dumps(FACTS["family_not_drawn"])
+left_out = set(FACTS["family_not_drawn"])
 crates = {p.parent.name for p in TOOLS.glob("crates/*/Cargo.toml")}
-same("family", {c for c in crates if f'crates/{c}/' not in drawn and f'"{c}"' not in drawn}, set(), "is a crate: draw it or say why not")
+same("family", crates, {f["here"].split("/")[1] for f in facts.values() if f.get("here", "").startswith("crates/")} | left_out, "is a crate: draw it or say why not")
 for box, f in facts.items():
-    if "says" in f and f["says"] not in ("runs on the engine",) and not re.search(rf"\|{f['says']}\| {box}\b", text["family"]):
+    if "says" in f and f["says"] not in ("runs on the engine",) and not re.search(rf"\|{re.escape(f['says'])}\| {box}\b", text["family"]):
         wrong.append(f"family: the arrow to {box} should say '{f['says']}'")
     if "here" in f:
         p = TOOLS / f["here"]
@@ -57,13 +57,13 @@ for box, f in facts.items():
 if ONLINE:
     got = gh("orgs/FAIR-bioHeaders/repos?per_page=100", "--jq", ".[].name")
     repos = {r for r in (got or "").split() if "-Tools-" in r or r.endswith("Nextflow")}
-    same("family", {r for r in repos if f'"{r}"' not in drawn}, set(), "is a repository: draw it or say why not")
+    same("family", repos, {f["repo"] for f in facts.values() if "repo" in f} | left_out, "is a repository: draw it or say why not")
 
 steps = set(re.findall(r'^\s*(\w+)\(\["\1<br/>', text["file-life"], re.M))
 want = set(FACTS["file-life"]["steps"])
 same("file-life", steps ^ want, set(), "is not both drawn and listed")
 api = (TOOLS / "crates/fair-bioheaders-tools-python/python/fair_bioheaders_tools/__init__.py").read_text()
-api = api[api.index("\nclass Engine:"):]; api = api[: api.index("\nclass ", 10)]
+api = re.search(r"\nclass Engine:.*?(?=\nclass |\Z)", api, re.S)[0]
 ops, listed = set(re.findall(r"\n    def ([a-z]\w*)\(", api)), want | set(FACTS["file-life_not_drawn"])
 same("file-life", ops, listed, "is an engine operation: draw it or say why not")
 same("file-life", listed, ops, "is no longer an engine operation")

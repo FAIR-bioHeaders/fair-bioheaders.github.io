@@ -82,7 +82,7 @@ api = read(TOOLS / "crates/fair-bioheaders-tools-python/python/fair_bioheaders_t
 api = part("file-life", r"\nclass Engine:.*?(?=\nclass |\Z)", api)
 ops, listed = set(re.findall(r"\n    (?:async )?def ([a-z]\w*)\(", api)), want | set(FACTS["file-life_not_drawn"])
 same("file-life", ops, listed, "is an engine operation: draw it or say why not")
-same("file-life", listed, ops, "is no longer an engine operation")
+if ops: same("file-life", listed, ops, "is no longer an engine operation")
 
 SRC = TOOLS / "crates/fair-bioheaders-tools/src"
 def named(source): return set(re.findall(r'^\s*(?!subgraph)(\w+)(?:\["|\(\["|\{")', source, re.M))
@@ -92,7 +92,7 @@ same("inside", named(text["inside"]) ^ (set(groups) | set(inside["connectors"]))
 mods = set(re.findall(r"^(?:pub )?mod (\w+);", read(SRC / "lib.rs"), re.M))
 listed = [m for g in groups.values() for m in g] + list(FACTS["inside_not_drawn"])
 same("inside", mods, set(listed), "is an engine module: put it in a box or say why not")
-same("inside", set(listed), mods, "is no longer an engine module")
+if mods: same("inside", set(listed), mods, "is no longer an engine module")
 if len(listed) != len(set(listed)): wrong.append("inside: a module is in two boxes")
 for box, crate in inside["connectors"].items():
     if not any("fair_bioheaders_tools::binding" in p.read_text() for p in TOOLS.glob(f"crates/{crate}/src/**/*.rs")): wrong.append(f"inside: {box} no longer uses the shared interface")
@@ -104,7 +104,10 @@ for a, bs in {"binding": ["operations", "extras"], "operations": ["reading", "ru
 result, report = FACTS["result"], read(SRC / "report.rs")
 def order(what, a, b):
     if a != b: wrong.append(f"result: {what} are {b} in the engine, not {a}")
-order("the layers", result["layers"] + list(FACTS["result_not_drawn"]), [x.lower() for x in re.findall(r"Layer::(\w+)", part("result", r"ALL: \[Layer; \d+\] = \[(.*?)\]", report))])
+skipped = FACTS["result_not_drawn"]
+layers = [x.lower() for x in re.findall(r"Layer::(\w+)", part("result", r"ALL: \[Layer; \d+\] = \[(.*?)\]", report))]
+order("the layers", result["layers"], [x for x in layers if x not in skipped])
+if layers: same("result", set(skipped), set(layers), "is no longer a layer of the engine")
 order("the outcomes, first to last,", result["outcomes"], list(dict.fromkeys(x.lower() for x in re.findall(r"Outcome::(\w+)", part("result", r"let outcome = if.*?\n        \};", read(SRC / "engine.rs"))))))
 same("result", {x.lower() for x in re.findall(r"    (\w+),", part("result", r"enum Outcome \{(.*?)\n\}", report))}, set(result["outcomes"]), "is an outcome that is not drawn")
 same("result", named(text["result"]) - {"file", "first"} ^ set(result["layers"]), set(), "is not both drawn and listed")

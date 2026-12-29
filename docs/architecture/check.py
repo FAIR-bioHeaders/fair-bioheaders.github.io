@@ -30,6 +30,13 @@ def same(what, a, b, fix):
     if a - b: wrong.append(f"{what}: {sorted(a - b)} {fix}")
 
 
+def read(path):
+    """A file of the engine; if it is gone, say so and check the rest."""
+    if path.exists(): return path.read_text()
+    wrong.append(f"{path.relative_to(TOOLS)}, which this check reads, is gone or renamed")
+    return ""
+
+
 def part(where, pattern, source):
     """The code a check reads; if it is gone, say so and check the rest."""
     m = re.search(pattern, source, re.S)
@@ -71,7 +78,7 @@ if ONLINE:
 steps = set(re.findall(r'^\s*(\w+)\(\["\1<br/>', text["file-life"], re.M))
 want = set(FACTS["file-life"]["steps"])
 same("file-life", steps ^ want, set(), "is not both drawn and listed")
-api = (TOOLS / "crates/fair-bioheaders-tools-python/python/fair_bioheaders_tools/__init__.py").read_text()
+api = read(TOOLS / "crates/fair-bioheaders-tools-python/python/fair_bioheaders_tools/__init__.py")
 api = part("file-life", r"\nclass Engine:.*?(?=\nclass |\Z)", api)
 ops, listed = set(re.findall(r"\n    (?:async )?def ([a-z]\w*)\(", api)), want | set(FACTS["file-life_not_drawn"])
 same("file-life", ops, listed, "is an engine operation: draw it or say why not")
@@ -82,7 +89,7 @@ def named(source): return set(re.findall(r'^\s*(?!subgraph)(\w+)(?:\["|\(\["|\{"
 def code(modules): return "".join(p.read_text() for m in modules for p in [SRC / f"{m}.rs", *SRC.glob(f"{m}/**/*.rs")] if p.exists() and "tests" not in p.name)
 inside, groups = FACTS["inside"], FACTS["inside"]["modules"]
 same("inside", named(text["inside"]) ^ (set(groups) | set(inside["connectors"])), set(), "is not both drawn and listed")
-mods = set(re.findall(r"^(?:pub )?mod (\w+);", (SRC / "lib.rs").read_text(), re.M))
+mods = set(re.findall(r"^(?:pub )?mod (\w+);", read(SRC / "lib.rs"), re.M))
 listed = [m for g in groups.values() for m in g] + list(FACTS["inside_not_drawn"])
 same("inside", mods, set(listed), "is an engine module: put it in a box or say why not")
 same("inside", set(listed), mods, "is no longer an engine module")
@@ -94,12 +101,12 @@ def uses(a, b):
 for a, bs in {"binding": ["operations", "extras"], "operations": ["reading", "rules", "checksum", "writing", "report"], "extras": ["reading", "rules", "checksum", "writing"], "rules": ["report"]}.items():
     for b in bs: uses(a, b)
 
-result, report = FACTS["result"], (SRC / "report.rs").read_text()
+result, report = FACTS["result"], read(SRC / "report.rs")
 def order(what, a, b):
     if a != b: wrong.append(f"result: {what} are {b} in the engine, not {a}")
 order("the layers", result["layers"] + list(FACTS["result_not_drawn"]), [x.lower() for x in re.findall(r"Layer::(\w+)", part("result", r"ALL: \[Layer; \d+\] = \[(.*?)\]", report))])
-order("the outcomes, first to last,", list(dict.fromkeys(result["outcomes"])), list(dict.fromkeys(x.lower() for x in re.findall(r"Outcome::(\w+)", part("result", r"let outcome = if.*?\n        \};", (SRC / "engine.rs").read_text())))))
-same("result", set(re.findall(r"    (\w+),", part("result", r"enum Outcome \{(.*?)\n\}", report))), {x.capitalize() for x in result["outcomes"]}, "is an outcome that is not drawn")
+order("the outcomes, first to last,", result["outcomes"], list(dict.fromkeys(x.lower() for x in re.findall(r"Outcome::(\w+)", part("result", r"let outcome = if.*?\n        \};", read(SRC / "engine.rs"))))))
+same("result", {x.lower() for x in re.findall(r"    (\w+),", part("result", r"enum Outcome \{(.*?)\n\}", report))}, set(result["outcomes"]), "is an outcome that is not drawn")
 same("result", named(text["result"]) - {"file", "first"} ^ set(result["layers"]), set(), "is not both drawn and listed")
 drawn_order = re.findall(r"first -->\|\d\| (\w+)", text["result"])
 order("the outcomes as drawn", drawn_order, result["outcomes"])

@@ -82,17 +82,18 @@ api = read(TOOLS / "crates/fair-bioheaders-tools-python/python/fair_bioheaders_t
 api = part("file-life", r"\nclass Engine:.*?(?=\nclass |\Z)", api)
 ops, listed = set(re.findall(r"\n    (?:async )?def ([a-z]\w*)\(", api)), want | set(FACTS["file-life_not_drawn"])
 same("file-life", ops, listed, "is an engine operation: draw it or say why not")
-if ops: same("file-life", listed, ops, "is no longer an engine operation")
+if api: same("file-life", listed, ops, "is no longer an engine operation")
 
 SRC = TOOLS / "crates/fair-bioheaders-tools/src"
 def named(source): return set(re.findall(r'^\s*(?!subgraph)(\w+)(?:\["|\(\["|\{")', source, re.M))
 def code(modules): return "".join(p.read_text() for m in modules for p in [SRC / f"{m}.rs", *SRC.glob(f"{m}/**/*.rs")] if p.exists() and "tests" not in p.name)
 inside, groups = FACTS["inside"], FACTS["inside"]["modules"]
 same("inside", named(text["inside"]) ^ (set(groups) | set(inside["connectors"])), set(), "is not both drawn and listed")
-mods = set(re.findall(r"^(?:pub )?mod (\w+);", read(SRC / "lib.rs"), re.M))
+lib = read(SRC / "lib.rs")
+mods = set(re.findall(r"^(?:pub )?mod (\w+);", lib, re.M))
 listed = [m for g in groups.values() for m in g] + list(FACTS["inside_not_drawn"])
 same("inside", mods, set(listed), "is an engine module: put it in a box or say why not")
-if mods: same("inside", set(listed), mods, "is no longer an engine module")
+if lib: same("inside", set(listed), mods, "is no longer an engine module")
 if len(listed) != len(set(listed)): wrong.append("inside: a module is in two boxes")
 for box, crate in inside["connectors"].items():
     if not any("fair_bioheaders_tools::binding" in p.read_text() for p in TOOLS.glob(f"crates/{crate}/src/**/*.rs")): wrong.append(f"inside: {box} no longer uses the shared interface")

@@ -28,7 +28,7 @@
   },
   "devDependencies": {
     "@axe-core/playwright": "^4.14.1",
-    "@fair-bioheaders/core": "0.9.0",
+    "@fair-bioheaders/core": "0.10.0",
     "@playwright/test": "^1.66.1",
     "fair-bioheaders": "https://codeload.github.com/FAIR-bioHeaders/FAIR-bioHeaders-Tools-JavaScript/tar.gz/8c435ad3d2eb04861faf7150b544bb5e996310b9",
     "uglify-js": "^3.17.4",
